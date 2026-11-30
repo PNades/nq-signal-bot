@@ -41,7 +41,7 @@ export function PresetPicker({ presets, value, onPick, onDelete, placeholder = "
         onKeyDown={(e) => { if (e.key === "ArrowDown" && !open) { e.preventDefault(); setOpen(true); } }}
         className="flex h-9 w-full items-center justify-between gap-2 rounded-sm border border-line-strong bg-bg-2 px-3 text-left text-[13.5px] hover:border-text-3">
         <span className={cn("truncate", selected ? "text-text-1" : "text-text-3")}>
-          {selected ? <>{selected.label} <span className="text-text-2">· {selected.stage}</span>{!selected.builtin && <span className="ml-1.5 font-mono text-[10.5px] text-gold">SAVED</span>}</> : placeholder}
+          {selected ? <>{selected.label} <span className="text-text-2">· {selected.stage}</span>{!selected.builtin && <span className="ml-1.5 font-mono text-[11px] text-gold">SAVED</span>}</> : placeholder}
         </span>
         <ChevronDown className={cn("size-4 shrink-0 text-text-3 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
@@ -83,7 +83,7 @@ export function PresetPicker({ presets, value, onPick, onDelete, placeholder = "
                         className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[13px]">
                         <span className="truncate text-text-1">{p.label} <span className="text-text-2">· {p.stage}</span></span>
                         <span className="flex shrink-0 items-center gap-1.5">
-                          {!p.builtin && <span className="font-mono text-[10.5px] text-gold">SAVED</span>}
+                          {!p.builtin && <span className="font-mono text-[11px] text-gold">SAVED</span>}
                           {p.id === value && <Check className="size-3.5 text-cream" aria-hidden="true" />}
                         </span>
                       </button>

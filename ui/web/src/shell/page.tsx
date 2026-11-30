@@ -9,18 +9,32 @@ import { useAnimated } from "@/effects";
 import { cn } from "@/lib/utils";
 import type { PageDef } from "./pages";
 
-export function PageHeader({ page, right, children }: { page: PageDef; right?: ReactNode; children?: ReactNode }) {
+/** Every page's column (design pass 2026-11-30, finding 11): one width and one gutter (MASTER §5: 24 px, 32 px from
+ *  1440 px), so the title sits at the same place on every page and a page change never moves it sideways. Forms keep
+ *  their own 880-px inner column. */
+export const PAGE_COLUMN = "mx-auto w-full max-w-[1680px] px-6 pt-7 min-[1440px]:px-8";
+
+/** The page header (pages/shell.md). A page may give its own eyebrow, title or subtitle (Performance: the scrambled
+ *  eyebrow, a title that follows the data); `after` sits right after the title block, `right` at the far end. Every page
+ *  uses this one header, so the title sits at the same place everywhere (design pass 2026-11-30, findings 11 and 21). */
+export function PageHeader({ page, right, children, eyebrow, title, subtitle, after }: {
+  page: PageDef; right?: ReactNode; children?: ReactNode; eyebrow?: ReactNode; title?: ReactNode; subtitle?: ReactNode; after?: ReactNode;
+}) {
+  const sub = subtitle ?? page.subtitle;
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
-        <div className="eyebrow"><span className="text-text-2">CREAMFLOW</span> / {page.name.toUpperCase()}</div>
-        <h1 className="mt-2 font-display text-[38px] leading-[40px] tracking-[-0.01em] text-text-1">
-          {page.title[0]} <span className="italic text-cream">{page.title[1]}</span>
-        </h1>
-        {page.subtitle && <p className="mt-1.5 text-[16px] leading-6 text-text-2">{page.subtitle}</p>}
-        {children}
+      <div className="flex min-w-0 flex-wrap items-end gap-4">
+        <div className="min-w-0">
+          <div className="eyebrow">{eyebrow ?? <><span className="text-text-2">CREAMFLOW</span> / {page.name.toUpperCase()}</>}</div>
+          <h1 className="mt-2 font-display text-[38px] leading-[40px] tracking-[-0.01em] text-text-1">
+            {title ?? <>{page.title[0]} <span className="italic text-cream">{page.title[1]}</span></>}
+          </h1>
+          {sub && <p className="mt-1.5 text-[16px] leading-6 text-text-2">{sub}</p>}
+          {children}
+        </div>
+        {after}
       </div>
-      {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
+      {right && <div className="flex min-w-0 flex-wrap items-center gap-2">{right}</div>}
     </header>
   );
 }
@@ -222,6 +236,10 @@ export function AutoHeight({ children, className }: { children: ReactNode; class
     return () => cancelAnimationFrame(id);
   }, [h, primed]);
   const last = useRef<number | null>(null);
+  // the footer's fade while the height glides: one per glide; a height that settles in steps (a tab's content laying out
+  // in two passes) retargets the glide but never restarts the fade (design pass 2026-11-30, finding 24: it ran
+  // 0.71 → 0.35 → 1 → 0.71 → 0.35 within one glide)
+  const fade = useRef<Animation | null>(null);
   useLayoutEffect(() => {
     const el = inner.current;
     if (!el) return;
@@ -231,9 +249,10 @@ export function AutoHeight({ children, className }: { children: ReactNode; class
       last.current = next;
       setH(next);
       if (prev === null || !animated || Math.abs(next - prev) < 8) return;
+      if (fade.current && fade.current.playState === "running") return;
       // the footer fades a little while it glides: in when it comes up into view, out when it goes down
       const foot = document.querySelector("[data-page-footer]") as HTMLElement | null;
-      foot?.animate({ opacity: next < prev ? [0.35, 1] : [1, 0.35, 1] }, { duration: FOLD_S * 1000, easing: "cubic-bezier(0, 0, 0.2, 1)" });
+      fade.current = foot?.animate({ opacity: next < prev ? [0.35, 1] : [1, 0.35, 1] }, { duration: FOLD_S * 1000, easing: "cubic-bezier(0, 0, 0.2, 1)" }) ?? null;
     };
     measure();
     const ro = new ResizeObserver(measure);

@@ -12,7 +12,7 @@ import { ApiError, postJson } from "@/lib/api";
 import { load, peek, prime } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
 import { useAnimated } from "@/effects";
-import { EmptyState, PageHeader, Skeleton } from "@/shell/page";
+import { EmptyState, PageHeader, Skeleton, PAGE_COLUMN } from "@/shell/page";
 import { pageById } from "@/shell/pages";
 import { BAR_BOTTOM, DOCK_PAD, useDockLayout } from "@/shell/Shell";
 import { FlipDiskDisplay } from "@/components/ui/flip-disk-matrix";
@@ -107,7 +107,7 @@ export function ReviewPage() {
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto flex max-w-[1680px] flex-col gap-4 px-6 pb-0 pt-7 min-[1440px]:px-8" data-page="review">{children}</div>;
+  return <div className={cn(PAGE_COLUMN, "flex flex-col gap-4")} data-page="review">{children}</div>;
 }
 
 function Progress({ answered, n, correct, animated }: { answered: number; n: number; correct: number; animated: boolean }) {
@@ -165,7 +165,7 @@ function CardStrip({ cards, current, onPick, onBack, onLater, onNext, info }: {
         {cards.map((c) => (
           <button key={c.id} type="button" role="listitem" onClick={() => onPick(c.id)} aria-current={c.id === current ? "true" : undefined}
             data-hint={c.answered ? `${c.id}: ${c.verdict}${c.correct == null ? "" : c.correct ? ", agreed with the outcome" : ", against the outcome"}` : `${c.id}: not answered yet`}
-            className={cn("relative size-6 shrink-0 rounded-xs border font-mono text-[10px] leading-none transition-colors",
+            className={cn("relative size-6 shrink-0 rounded-xs border font-mono text-[11px] leading-none transition-colors",
               c.id === current ? "border-cream bg-caramel text-cream" : c.answered ? "border-line-strong bg-bg-2 text-text-2" : "border-line bg-bg-1 text-text-3 hover:border-line-strong hover:text-text-1")}>
             {c.id.slice(1)}
             {c.answered && c.correct != null && <span className={cn("absolute -right-0.5 -top-0.5 size-1.5 rounded-full", c.correct ? "bg-ok" : "bg-crit")} aria-hidden="true" />}
@@ -405,7 +405,7 @@ function ReplayBar({ card, clock, max, playing, speed, answered, onRestart, onPl
           never changes); at the end of the replay only the decision line's colour turns cream */}
       <div className="flex w-32 shrink-0 flex-col items-end justify-center font-mono leading-tight" data-clock-block>
         <div className="text-[13px] text-text-1" data-clock>{clockOf(clock, off)} ET</div>
-        <div className={cn("text-[11px]", atEnd ? "text-cream" : "text-text-3")} data-decision-line>decision {card.t.decision_et}</div>
+        <div className={cn("text-[12px]", atEnd ? "text-cream" : "text-text-3")} data-decision-line>decision {card.t.decision_et}</div>
       </div>
     </div>
   );
@@ -441,7 +441,7 @@ function Facts({ card, clock, off }: { card: Card; clock: number; off: number })
     <section className="rounded-md border border-line bg-bg-1 p-4" aria-label="The card's facts" data-facts>
       <div className="flex items-baseline justify-between gap-2">
         <div className="eyebrow">At this point · {clockOf(clock, off)} ET</div>
-        <div className="font-mono text-[11px] text-text-3">{card.day} · {card.id}</div>
+        <div className="font-mono text-[12px] text-text-3">{card.day} · {card.id}</div>
       </div>
       <dl className="mt-3 grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px]">
         {rows.map(([k, v]) => <Row key={k} k={k} v={v} />)}
@@ -558,13 +558,13 @@ function AnswerPanel({ round, card, animated, onAnswered }: { round: string; car
       className="rounded-md border border-line-strong bg-bg-2 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="eyebrow">Your answer</div>
-        <div className="text-[11px] text-text-3">the outcome shows once you answer</div>
+        <div className="text-[12px] text-text-3">the outcome shows once you answer</div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Take or skip">
         <VerdictBtn on={d.verdict === "take"} onClick={() => set({ verdict: "take" })} label="Take" k="T" />
         <VerdictBtn on={d.verdict === "skip"} onClick={() => set({ verdict: "skip" })} label="Skip" k="S" />
       </div>
-      <label className="eyebrow mt-3 block" htmlFor="cf-reason">Why <span className="normal-case tracking-normal text-text-3">(one or two sentences, required)</span></label>
+      <label className="eyebrow mt-3 block" htmlFor="cf-reason">Why <span className="font-sans text-[12px] normal-case tracking-normal text-text-3">(one or two sentences, required)</span></label>
       <textarea id="cf-reason" ref={reason} rows={3} value={d.reason} onChange={(e) => set({ reason: e.target.value })} maxLength={600}
         placeholder="e.g. Held the ON high twice already; the King sits right above."
         className="mt-1.5 w-full resize-none rounded-md border border-line-strong bg-bg-1 px-3 py-2 text-[13px] leading-5 text-text-1 placeholder:text-text-3 focus:border-cream focus:outline-none" data-reason />
@@ -643,7 +643,7 @@ function ResultCard({ card, animated, onNext }: { card: Card; animated: boolean;
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {o.result === "target" ? <CircleCheck className="size-6 text-ok" aria-hidden="true" /> : o.result === "stop" ? <CircleX className="size-6 text-crit" aria-hidden="true" /> : <RotateCcw className="size-6 text-text-2" aria-hidden="true" />}
-          <div className="font-display text-[26px] leading-7 text-text-1">{RESULT_NAME[o.result] ?? o.result}</div>
+          <div className="t-h2 text-text-1">{RESULT_NAME[o.result] ?? o.result}</div>
         </div>
         <div className={cn("flex items-center gap-1 font-mono text-[20px]", good ? "text-pnl-up" : r < 0 ? "text-pnl-down" : "text-text-2")} data-net-r>
           {good ? <ArrowUp className="size-5" aria-hidden="true" /> : r < 0 ? <ArrowDown className="size-5" aria-hidden="true" /> : null}{rr(r)}

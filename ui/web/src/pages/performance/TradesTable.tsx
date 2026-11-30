@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Search } from "lucide-react";
 import { money, pnlClass, rr } from "@/lib/format";
+import { TH } from "@/lib/table";
+import { Signed } from "@/components/ui/signed";
 import { load, peek } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/shell/page";
@@ -64,8 +66,9 @@ export function TradesTable({ query, label }: { query: string; label: string }) 
   const cell = (t: TradeRow, k: Key) => {
     switch (k) {
       case "entry": case "exit": return px.format(t[k]);
-      case "net_usd": return money(t.net_usd);
-      case "r": return rr(t.r);
+      // coloured P&L always with its arrow (finding 28)
+      case "net_usd": return <Signed v={t.net_usd} tone={false}>{money(t.net_usd)}</Signed>;
+      case "r": return <Signed v={t.r} tone={false}>{rr(t.r)}</Signed>;
       case "commission_usd": return money(-t.commission_usd);
       case "style": return `(${t.style})`;
       case "entry_time": return t.entry_time.slice(0, 5);
@@ -79,7 +82,7 @@ export function TradesTable({ query, label }: { query: string; label: string }) 
           <Search className="size-3.5" aria-hidden="true" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by date, account, direction" aria-label="Filter trades" className="cf-bare-focus w-full bg-transparent text-[13px] text-text-1 outline-none placeholder:text-text-3" />
         </label>
-        <span className="font-mono text-[11px] text-text-3">{list.length} trades · {label}</span>
+        <span className="font-mono text-[12px] text-text-3">{list.length} trades · {label}</span>
         <div className="relative ml-auto">
           <button type="button" onClick={() => setPick((v) => !v)} aria-expanded={pick} className="flex h-8 items-center gap-2 rounded-sm border border-line-strong bg-bg-2 px-2.5 text-[13px] text-text-1">
             <Columns3 className="size-3.5 text-text-3" aria-hidden="true" />Columns</button>
@@ -100,7 +103,7 @@ export function TradesTable({ query, label }: { query: string; label: string }) 
             <tr>{cols.map((c) => {
               const on = sort.key === c.key;
               return (
-                <th key={c.key} aria-sort={on ? (sort.asc ? "ascending" : "descending") : "none"} className={cn("border-b border-line-strong px-3 py-2 font-medium text-text-2", c.num ? "text-right" : "text-left")}>
+                <th key={c.key} aria-sort={on ? (sort.asc ? "ascending" : "descending") : "none"} className={cn(TH, "border-b border-line-strong", c.num ? "text-right" : "text-left")}>
                   <button type="button" className={cn("inline-flex items-center gap-1 hover:text-text-1", on && "text-text-1")} onClick={() => setSort({ key: c.key, asc: on ? !sort.asc : !c.num })}>
                     {c.label}{on ? (sort.asc ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />) : <ArrowUpDown className="size-3 opacity-40" />}
                   </button>
@@ -113,7 +116,7 @@ export function TradesTable({ query, label }: { query: string; label: string }) 
             {list.slice(first, last).map((t) => (
               <tr key={t.id} className="border-b border-line-strong/30 hover:bg-bg-3/60" style={{ height: ROW_H }}>
                 {cols.map((c) => (
-                  <td key={c.key} className={cn("px-3", c.num && "text-right", (c.key === "net_usd" || c.key === "r") && pnlClass(t[c.key]), c.key === "size" && "font-sans text-text-2")}>{cell(t, c.key)}</td>
+                  <td key={c.key} className={cn("px-3", c.num && "text-right", (c.key === "net_usd" || c.key === "r") && pnlClass(t[c.key]), c.key === "size" && "text-text-2")}>{cell(t, c.key)}</td>
                 ))}
               </tr>
             ))}

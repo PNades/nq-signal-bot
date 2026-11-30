@@ -36,7 +36,7 @@ function Row({ n }: { n: Note }) {
         <p className="m-0 text-[13px] leading-[1.45] text-text-2">
           <span className="font-medium text-text-1">{n.title}</span>{n.text ? <> {n.text}</> : null}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] text-text-3">
+        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[12px] text-text-3">
           <span>{dayLabel(n.at)} · {etClock(new Date(n.at))} ET</span>
           <span aria-hidden>·</span><span>{SOURCE[n.source] ?? n.source}</span>
           {!n.banner && <><span aria-hidden>·</span><span>toast</span></>}
@@ -86,7 +86,7 @@ export function NotificationBell({ animated }: { animated: boolean }) {
         className={cn("relative grid size-8 shrink-0 place-items-center rounded-full border border-line-strong text-text-2 hover:text-text-1", open && "border-text-3 text-text-1")}>
         <Bell className="size-4" strokeWidth={1.6} aria-hidden="true" />
         {unread.length > 0 && (
-          <span className={cn("absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full px-1 font-mono text-[10px] font-semibold leading-none",
+          <span className={cn("absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full px-1 font-mono text-[11px] font-semibold leading-none",
             critUnread ? "bg-crit-fill text-white" : "bg-cream text-[#081a1b]")} aria-hidden="true">
             {unread.length > 99 ? "99+" : unread.length}
           </span>
@@ -100,7 +100,8 @@ export function NotificationBell({ animated }: { animated: boolean }) {
               exit={animated ? { opacity: 0, y: -4, transition: { duration: 0.14 } } : { opacity: 0, transition: { duration: 0 } }}
               transition={animated ? { type: "spring", stiffness: 420, damping: 34 } : { duration: 0 }}
               className="fixed z-[40] w-[min(420px,calc(100vw-16px))] origin-top-right overflow-hidden rounded-lg border border-line-strong bg-bg-3 text-text-1 shadow-[0_12px_32px_rgba(0,0,0,.55)]"
-              style={{ top: pos.top, right: pos.right }}>
+              // it grows from the bell above its top-right corner (finding 38: motion's default origin was the centre)
+              style={{ top: pos.top, right: pos.right, originX: 1, originY: 0 }}>
               <div className="flex items-center justify-between gap-3 px-4 pb-0.5 pt-3.5">
                 <h2 className="m-0 text-[15px] font-semibold">Notifications</h2>
                 <button type="button" onClick={markAllRead} disabled={unread.length === 0}
@@ -116,7 +117,7 @@ export function NotificationBell({ animated }: { animated: boolean }) {
                     <button key={t.id} type="button" role="tab" aria-selected={active} onClick={() => setTab(t.id)}
                       className={cn("relative px-2 py-2.5 text-[13px] font-medium", active ? "text-text-1" : "text-text-2 hover:text-text-1")}>
                       <span className="inline-flex items-center gap-1.5">{t.label}
-                        {count > 0 && <span className="rounded-full bg-bg-1 px-1.5 py-px font-mono text-[10.5px] text-text-1">{count}</span>}
+                        {count > 0 && <span className="rounded-full bg-bg-1 px-1.5 py-px font-mono text-[11px] text-text-1">{count}</span>}
                       </span>
                       {active && <motion.span layoutId="cf-bell-tab" transition={animated ? { type: "spring", stiffness: 420, damping: 34 } : { duration: 0 }}
                         className="absolute inset-x-1.5 -bottom-px h-[2px] rounded-full bg-cream" />}

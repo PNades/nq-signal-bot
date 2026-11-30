@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
-import { arrow, money, pnlClass, rr } from "@/lib/format";
+import { money, pnlClass, price, rr } from "@/lib/format";
+import { Signed as SignedValue } from "@/components/ui/signed";
 import { getJson } from "@/lib/api";
 import { load, peek, prime } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
@@ -19,17 +20,9 @@ const LONG = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short"
 const d12 = (iso: string) => new Date(iso + "T12:00:00Z");
 /** a separator dot between the parts of one value (spaced by its flex row's gap, never by typed spaces) */
 const Dot = () => <span className="text-text-3/70" aria-hidden="true">·</span>;
-/** a signed amount: its arrow centred on the figures' height (not on the text baseline, where it sat low), then the
- * amount; colour is never alone (§9b): the sign and the arrow say it too. The box's baseline is the amount's (the arrow
- * is centred on its own, `self-center`), so text set beside it on a baseline row sits on the amount's baseline (owner
- * 2026-11-24, round 3: with the arrow as the first item, the box took the arrow's baseline and "Mar 31" sat 7.5 px high). */
+/** a signed amount (components/ui/signed.tsx, shared with the stats grid and the Trades table) */
 function Signed({ v, text, className }: { v: number; text: string; className?: string }) {
-  return (
-    <span className={cn("inline-flex items-baseline gap-1 whitespace-nowrap", pnlClass(v), className)}>
-      {arrow(v) && <span className="inline-block self-center translate-y-[-0.04em] text-[0.58em] leading-none" aria-hidden="true">{arrow(v)}</span>}
-      <span>{text}</span>
-    </span>
-  );
+  return <SignedValue v={v} className={className}>{text}</SignedValue>;
 }
 const ymAdd = (ym: string, n: number) => { const [y, m] = ym.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
 
@@ -126,8 +119,8 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
   return (
     <div ref={calRef} className="relative" data-cal>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h3 className="font-display text-[26px] leading-none text-text-1">P&amp;L calendar <span className="italic text-cream">{MONTH_NAME.format(d12(ym + "-15"))}</span></h3>
-        <span className="rounded-full border border-line-strong px-2 py-0.5 font-mono text-[10px] tracking-[0.08em] text-text-2">{label}</span>
+        <h3 className="t-h2 text-text-1">P&amp;L calendar <span className="italic text-cream">{MONTH_NAME.format(d12(ym + "-15"))}</span></h3>
+        <span className="rounded-full border border-line-strong px-2 py-0.5 font-mono text-[11px] tracking-[0.08em] text-text-2">{label}</span>
         <div className="ml-auto">
           <MonthPicker value={ym} months={months} animated={animated} onStep={go} onChange={(m) => { setDir(m > ym ? 1 : -1); setYm(m); }} />
         </div>
@@ -174,7 +167,7 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
                         <span className="text-[12.5px] leading-4 text-text-2">{Number(c.date.slice(8))}</span>
                         {has && <>
                           <Signed v={v} text={fmt(v)} className="font-num text-[15px] leading-5" />
-                          <span className="flex items-center gap-1.5 text-[11.5px] leading-4"><span className="text-text-3">{c.trades} trade{c.trades > 1 ? "s" : ""}</span><Dot /><span className="text-pnl-up">{c.wins} W</span><span className="text-pnl-down">{c.losses} L</span></span>
+                          <span className="flex items-center gap-1.5 text-[12px] leading-4"><span className="text-text-3">{c.trades} trade{c.trades > 1 ? "s" : ""}</span><Dot /><span className="text-pnl-up">{c.wins} W</span><span className="text-pnl-down">{c.losses} L</span></span>
                         </>}
                       </button>
                     );
@@ -183,8 +176,8 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
                     <span className="text-[12px] leading-4 text-text-2">{SHORT.format(d12(inMonth[0].date))} – {SHORT.format(d12(inMonth[inMonth.length - 1].date)).split(" ")[1]}</span>
                     {w.week.trades ? <>
                       <Signed v={w.week.value ?? 0} text={fmt(w.week.value ?? 0)} className="font-num text-[15px] leading-5" />
-                      <span className="flex items-center gap-1.5 text-[11.5px] leading-4 text-text-3"><span>{w.week.days_traded} days</span><Dot /><span>{w.week.trades} trades</span></span>
-                      <span className="flex items-center gap-1.5 text-[11.5px] leading-4"><span className="text-pnl-up">{w.week.wins} W</span><span className="text-pnl-down">{w.week.losses} L</span><Dot /><span className="text-text-1">{w.week.win_rate === null ? "—" : `${Math.round(w.week.win_rate * 100)}%`}</span></span>
+                      <span className="flex items-center gap-1.5 text-[12px] leading-4 text-text-3"><span>{w.week.days_traded} days</span><Dot /><span>{w.week.trades} trades</span></span>
+                      <span className="flex items-center gap-1.5 text-[12px] leading-4"><span className="text-pnl-up">{w.week.wins} W</span><span className="text-pnl-down">{w.week.losses} L</span><Dot /><span className="text-text-1">{w.week.win_rate === null ? "—" : `${Math.round(w.week.win_rate * 100)}%`}</span></span>
                     </> : <span className="text-[12px] text-text-3">No trades</span>}
                   </div>
                 </div>
@@ -197,7 +190,7 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
         <div className="pointer-events-none absolute z-30 w-[220px] -translate-x-1/2 -translate-y-full rounded-sm border border-line-strong bg-bg-3 p-3 shadow-[0_12px_32px_rgba(0,0,0,.55)]" style={{ left: hover.x, top: hover.y - 6 }}>
           <div className="eyebrow">{LONG.format(d12(hover.cell.date))}</div>
           <div className="mt-1.5 flex justify-between font-mono text-[12px]"><span className="text-text-2">{hover.cell.trades} trades · {hover.cell.wins} W · {hover.cell.losses} L</span><span className={pnlClass(hover.cell.value ?? 0)}>{fmt(hover.cell.value ?? 0)}</span></div>
-          <div className="mt-2 text-[11px] text-text-3">Click for the day&apos;s trades</div>
+          <div className="mt-2 text-[12px] text-text-3">Click for the day&apos;s trades</div>
         </div>
       )}
       <AnimatePresence>
@@ -211,7 +204,7 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
             <div className="flex items-center justify-between">
               {/* round 3: the same space between the label, the date and the "n trades" line (11 px of clear space
                   each, measured on the letters; before 3 px and 20 px) */}
-              <div><div className="eyebrow">Day</div><div className="mt-2 font-display text-[24px] leading-none" data-day-date>{LONG.format(d12(open.date))}</div></div>
+              <div><div className="eyebrow">Day</div><div className="mt-2 font-display text-[26px] leading-none" data-day-date>{LONG.format(d12(open.date))}</div></div>
               <button type="button" aria-label="Close" onClick={() => setOpen(null)} className="grid size-8 place-items-center rounded-sm border border-line-strong text-text-2 hover:text-text-1"><X className="size-4" /></button>
             </div>
             {!open.trades ? <Skeleton className="mt-4 h-32" /> : (
@@ -231,7 +224,7 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
                     <span className={cn("text-right font-num text-[13px]", pnlClass(t.net_usd))}>{money(t.net_usd)}</span>
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-text-2">
                       <span>{t.account}</span><Dot /><span>{t.size}</span><Dot />
-                      <span className="whitespace-nowrap font-num">{t.entry.toFixed(2)} → {t.exit.toFixed(2)}</span>
+                      <span className="whitespace-nowrap font-num">{price(t.entry)} → {price(t.exit)}</span>
                     </div>
                     <span className={cn("text-right font-num text-[12px]", pnlClass(t.r))}>{rr(t.r)}</span>
                   </li>

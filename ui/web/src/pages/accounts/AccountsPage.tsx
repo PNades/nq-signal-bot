@@ -9,7 +9,8 @@ import { getJson, ApiError } from "@/lib/api";
 import { peek, prime } from "@/lib/prefetch";
 import { PAGE_URL, useNav } from "@/lib/nav";
 import { pageFromPath } from "@/shell/pages";
-import { FooterPage, PageHeader, Skeleton } from "@/shell/page";
+import { FooterPage, PageHeader, Skeleton, PAGE_COLUMN } from "@/shell/page";
+import { cn } from "@/lib/utils";
 import { pageById } from "@/shell/pages";
 import { btn } from "@/components/ui/dialog";
 import { AccountCard } from "./AccountCard";
@@ -70,7 +71,7 @@ export function AccountsPage() {
 
   if (error) {
     return (
-      <div className="mx-auto flex max-w-[880px] flex-col gap-6 px-6 pt-7">
+      <div className={cn(PAGE_COLUMN, "flex flex-col gap-6")}>
         <PageHeader page={pageById("accounts")} />
         <div className="flex items-start gap-3 rounded-md border border-line-strong bg-bg-1 p-5" role="alert">
           <HardDrive className="mt-0.5 size-5 text-warn" aria-hidden="true" />
@@ -82,7 +83,7 @@ export function AccountsPage() {
   }
   if (!data) {
     return (
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 pt-7 min-[1440px]:px-8" aria-busy="true">
+      <div className={cn(PAGE_COLUMN, "flex flex-col gap-6")} aria-busy="true">
         <PageHeader page={pageById("accounts")} />
         <div className="grid grid-cols-1 gap-3 min-[1000px]:grid-cols-2 min-[1400px]:grid-cols-3">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[300px]" />)}
@@ -103,7 +104,7 @@ export function AccountsPage() {
   return (
     <Swap k="list" dir={dir.current}>
     <FooterPage>
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 pt-7 min-[1440px]:px-8">
+      <div className={cn(PAGE_COLUMN, "flex flex-col gap-6")}>
         <PageHeader page={pageById("accounts")} right={
           <button type="button" className={btn.primary} onClick={() => { setNewPreset(null); go("new"); }}><Plus className="size-4" aria-hidden="true" />Add account</button>
         }>

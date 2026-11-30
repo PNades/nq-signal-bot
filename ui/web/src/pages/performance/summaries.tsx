@@ -12,6 +12,7 @@ import { AlertTriangle } from "lucide-react";
 import { DeltaNumberTicker } from "@/components/ui/delta-number-ticker";
 import { Spotlight } from "@/components/ui/spotlight";
 import { money, money0, pct, pnlClass, rr } from "@/lib/format";
+import { Signed } from "@/components/ui/signed";
 import { useAnimated } from "@/effects";
 import { cn } from "@/lib/utils";
 import type { PlanBrief, PlanNumbers, Range, ReplayTotals, Stats } from "./types";
@@ -24,7 +25,7 @@ export const readVariant = (): Variant => {
 const CELL = "min-w-0 bg-bg-2 px-4 py-3";
 const LABEL = "eyebrow truncate";
 const VALUE = "mt-1.5 font-mono text-[20px] font-medium leading-none tabular-nums text-text-1";
-const CAPTION = "mt-1.5 font-mono text-[11.5px] leading-4 text-text-3";
+const CAPTION = "mt-1.5 font-mono text-[12px] leading-4 text-text-3";
 
 const n0 = (v: number | null | undefined) => (v === null || v === undefined ? "—" : Math.round(v).toLocaleString());
 const range = (r: Range | null, f: (v: number) => string) => (r && r.lo !== null && r.hi !== null ? `${f(r.lo)} – ${f(r.hi)}` : "");
@@ -46,7 +47,7 @@ export function RangeBar({ r, max, min = 0, tone = "gold" }: { r: Range | { medi
 export function FeesMissing({ missing }: { missing: string[] }) {
   if (!missing.length) return null;
   return (
-    <span className="inline-flex h-4 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-warn/40 bg-warn/10 px-1.5 py-0 align-top font-mono text-[10.5px] leading-[14px] text-warn"
+    <span className="inline-flex h-4 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-warn/40 bg-warn/10 px-1.5 py-0 align-top font-mono text-[12px] leading-[14px] text-warn"
       data-fees-missing data-hint={`Not in the plan's preset yet: ${missing.join(" and ")}. Net cash shows once both are entered; nothing is guessed.`}>
       <AlertTriangle className="size-3" aria-hidden="true" />fees missing</span>
   );
@@ -100,7 +101,7 @@ export function HeroGrid({ hero, cells, ...rest }: { hero: Hero; cells: StatCell
         <div className="flex items-center justify-between gap-2"><span className={LABEL}>{hero.label}</span>{hero.chip}</div>
         <div className={cn("mt-2 font-mono text-[34px] font-medium leading-none tabular-nums tracking-tight", hero.cls)} data-hero>{hero.value}</div>
         <div className="mt-3">{hero.bar ?? <div className="h-2" />}</div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 whitespace-nowrap font-mono text-[11.5px] text-text-3">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 whitespace-nowrap font-mono text-[12px] text-text-3">
           <span>{hero.caption}</span>{hero.side}
         </div>
       </div>
@@ -179,7 +180,7 @@ export function ComparePlans({ rows, selected, onPick, horizon }: { rows: (PlanB
   return (
     <div className="overflow-x-auto rounded-md border border-line-strong/70 bg-bg-2" data-compare>
       <div className="min-w-[760px]">
-        <div className="grid grid-cols-[minmax(180px,1.3fr)_minmax(150px,1fr)_72px_104px_80px_minmax(170px,1.2fr)] items-center gap-3 whitespace-nowrap border-b border-line-strong/50 px-4 py-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-text-3">
+        <div className="grid grid-cols-[minmax(180px,1.3fr)_minmax(150px,1fr)_72px_104px_80px_minmax(170px,1.2fr)] items-center gap-3 whitespace-nowrap border-b border-line-strong/50 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-3">
           <div>Plan</div><div>Pass rate</div><div className="text-right">Evals</div><div className="text-right">Days to pass</div><div className="text-right">Payouts</div>
           <div className="text-right" data-hint={`Over ${horizon} trading days; net cash once fees are entered`}>Payouts to you / net</div>
         </div>
@@ -191,7 +192,7 @@ export function ComparePlans({ rows, selected, onPick, horizon }: { rows: (PlanB
                 className={cn("grid w-full grid-cols-[minmax(180px,1.3fr)_minmax(150px,1fr)_72px_104px_80px_minmax(170px,1.2fr)] items-center gap-3 border-b border-line-strong/30 px-4 py-2.5 text-left transition-[opacity,background-color] duration-150 last:border-b-0",
                   "group-hover/rows:opacity-50 hover:!opacity-100 hover:bg-white/[.03]", sel && "bg-gold/[.07]")}>
                 <div className="min-w-0"><div className="truncate text-[13px] font-medium text-text-1">{r.label}</div>
-                  <div className="truncate font-mono text-[11px] text-text-3">{[r.evaluation && `${money0(r.evaluation.start_usd)} start`, r.evaluation && `${money0(r.evaluation.drawdown_usd)} drawdown`, r.evaluation && `${money0(r.evaluation.risk_usd)} a trade`].filter(Boolean).join(" · ")}</div></div>
+                  <div className="truncate font-mono text-[12px] text-text-3">{[r.evaluation && `${money0(r.evaluation.start_usd)} start`, r.evaluation && `${money0(r.evaluation.drawdown_usd)} drawdown`, r.evaluation && `${money0(r.evaluation.risk_usd)} a trade`].filter(Boolean).join(" · ")}</div></div>
                 <div className="flex items-center gap-2.5">
                   <div className="flex-1"><RangeBar r={n?.pass_rate ? { median: n.pass_rate.value, lo: n.pass_rate.lo, hi: n.pass_rate.hi } : { median: null, lo: null, hi: null }} max={1} tone="ok" /></div>
                   <span className="w-12 text-right font-mono text-[13px] text-text-1">{n?.pass_rate?.value != null ? pct(n.pass_rate.value) : "—"}</span>
@@ -229,10 +230,11 @@ function statItems(s: Stats, unitR: boolean, animated: boolean, measure: string)
   const N = (x: number | null, f: (n: number) => string) => <Num key={measure} v={x} f={f} animated={animated} />;
   const m = (n: number) => money(n), int = (n: number) => String(Math.round(n)), one = (n: number) => n.toFixed(1);
   return {
-    net: unitR ? <span className={pnlClass(s.net_r)}>{N(s.net_r, rr)}</span> : <span className={pnlClass(s.net_usd)}>{N(s.net_usd, m)}</span>,
+    // every coloured P&L value carries its arrow (finding 28)
+    net: unitR ? <Signed v={s.net_r}>{N(s.net_r, rr)}</Signed> : <Signed v={s.net_usd}>{N(s.net_usd, m)}</Signed>,
     wl: <>{N(s.wins, int)} / {N(s.losses, int)}</>,
-    avgWin: N(s.avg_win_usd, m), avgLoss: N(s.avg_loss_usd, m),
-    bigWin: N(s.largest_win_usd, m), bigLoss: N(s.largest_loss_usd, m),
+    avgWin: <Signed v={s.avg_win_usd ?? 0} tone={false}>{N(s.avg_win_usd, m)}</Signed>, avgLoss: <Signed v={s.avg_loss_usd ?? 0} tone={false}>{N(s.avg_loss_usd, m)}</Signed>,
+    bigWin: <Signed v={s.largest_win_usd ?? 0} tone={false}>{N(s.largest_win_usd, m)}</Signed>, bigLoss: <Signed v={s.largest_loss_usd ?? 0} tone={false}>{N(s.largest_loss_usd, m)}</Signed>,
     ddClose: N(s.max_dd_close_usd, m), ddIntra: N(s.max_dd_intraday_usd, m),
     streakLong: <>{N(s.longest_win_streak, int)} / {N(s.longest_loss_streak, int)}</>,
     streakAvg: <>{N(s.avg_win_streak, one)} / {N(s.avg_loss_streak, one)}</>,
@@ -265,7 +267,7 @@ function StatsB({ s, unitR, animated, measure }: { s: Stats; unitR: boolean; ani
   const pair = (a: [string, ReactNode, string?], b: [string, ReactNode, string?]) => (
     <div className="mt-2 grid grid-cols-2 gap-3">
       {[a, b].map(([k, v, cls]) => (
-        <div key={k} className="min-w-0"><dt className="truncate text-[11.5px] text-text-3">{k}</dt><dd className={cn("m-0 mt-0.5 font-mono text-[15px] tabular-nums", cls ?? "text-text-1")}>{v}</dd></div>
+        <div key={k} className="min-w-0"><dt className="truncate text-[12px] text-text-3">{k}</dt><dd className={cn("m-0 mt-0.5 font-mono text-[15px] tabular-nums", cls ?? "text-text-1")}>{v}</dd></div>
       ))}
     </div>
   );

@@ -71,7 +71,7 @@ export default function AnimatedTabs({
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cream",
               variant === "underline" && "rounded-t-xs px-3.5 py-2 text-[13.5px]",
               variant === "pill" && "rounded-full px-3.5 py-1.5 text-[13px]",
-              variant === "segment" && "flex-1 rounded-xs px-2.5 py-1 font-mono text-[11.5px]",
+              variant === "segment" && "flex-1 rounded-xs px-2.5 py-1 font-mono text-[12px]",
               isActive ? "text-text-1" : "text-text-2 hover:text-text-1",
             )}
             id={`${layoutId}-tab-${tab.id}`} key={tab.id} onClick={() => handleTabChange(tab.id)}
@@ -92,7 +92,7 @@ export default function AnimatedTabs({
             {tab.icon ? <span className="relative z-10">{tab.icon}</span> : null}
             <span className="relative z-10">{tab.label}</span>
             {tab.badge ? (
-              <span aria-hidden="true" className={cn("relative z-10 rounded-full border px-1.5 py-px font-mono text-[10.5px] font-medium leading-4",
+              <span aria-hidden="true" className={cn("relative z-10 rounded-full border px-1.5 py-px font-mono text-[11px] font-medium leading-4",
                 isActive ? "border-gold/40 text-cream" : "border-line-strong text-text-3")}>{tab.badge}</span>
             ) : null}
           </button>

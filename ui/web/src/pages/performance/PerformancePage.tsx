@@ -24,7 +24,8 @@ import { BusyBar } from "@/components/ui/busy-bar";
 import { useFocusAccount } from "@/lib/focus";
 import { money, pnlClass, rr } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AutoHeight, EmptyState, FooterPage, Reveal, Skeleton } from "@/shell/page";
+import { AutoHeight, EmptyState, FooterPage, PageHeader, Reveal, Skeleton, PAGE_COLUMN } from "@/shell/page";
+import { pageById } from "@/shell/pages";
 import { EquityChart, LiveVsExpected } from "./charts";
 import { PnlCalendar, loadCalendar } from "./PnlCalendar";
 import { Menu } from "./Menu";
@@ -73,21 +74,26 @@ const rangeOf = (q: URLSearchParams) => {
   return r.toString();
 };
 
+const SCRAMBLE_GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
+/** the text at frame f of its scramble: always its full length (spaces kept), so in the mono eyebrow it never changes
+ *  size and nothing below it moves (design pass 2026-11-30, finding 21: it began as an empty line, 15 px of jump) */
+const scrambleAt = (text: string, f: number) =>
+  text.split("").map((c, i) => (c === " " || i < f / 1.6 ? c : SCRAMBLE_GLYPHS[(i * 7 + f * 3) % SCRAMBLE_GLYPHS.length])).join("");
+
 function Scramble({ text, animated }: { text: string; animated: boolean }) {
   // text scramble on load (after 21st.dev 16620): letters settle left to right in ~0.6 s; Calm shows the text at once
-  const [out, setOut] = useState(animated ? "" : text);
+  const [out, setOut] = useState(() => (animated ? scrambleAt(text, 0) : text));
   useEffect(() => {
     if (!animated) { setOut(text); return; }
-    const glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/";
     let f = 0;
     const id = setInterval(() => {
       f++;
-      setOut(text.split("").map((c, i) => (c === " " || i < f / 1.6 ? c : glyphs[(i * 7 + f * 3) % glyphs.length])).join(""));
+      setOut(scrambleAt(text, f));
       if (f / 1.6 > text.length) { clearInterval(id); setOut(text); }
     }, 16);
     return () => clearInterval(id);
   }, [text, animated]);
-  return <span aria-label={text}>{out}</span>;
+  return <span aria-label={text} className="whitespace-pre">{out}</span>;
 }
 
 /** The date range: two dates (New York trading dates), cleared with one click. */
@@ -135,7 +141,7 @@ function Notices({ notices }: { notices: Notice[] }) {
         <p key={n.phase} className="flex items-start gap-2 rounded-sm border border-info/30 bg-info/[.07] px-3 py-2 text-[13px] text-text-1" data-notice={n.phase}>
           <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
           <span><span className="font-medium">{n.label}: {n.count} trade{n.count === 1 ? "" : "s"} not shown.</span> <span className="text-text-2">{n.reason[0].toUpperCase() + n.reason.slice(1)}.</span>
-            {n.gate && <span className="ml-1.5 rounded-full border border-line-strong px-1.5 font-mono text-[10.5px] text-text-2">gate {n.gate} not recorded</span>}</span>
+            {n.gate && <span className="ml-1.5 rounded-full border border-line-strong px-1.5 font-mono text-[12px] text-text-2">gate {n.gate} not recorded</span>}</span>
         </p>
       ))}
     </div>
@@ -318,16 +324,14 @@ export function PerformancePage() {
 
   return (
     <FooterPage ready={data !== null || refused !== null}>
-      <motion.div variants={stagger} initial="hidden" animate="show" className="mx-auto max-w-[1680px] px-6 pb-0 pt-7 min-[1440px]:px-8" data-page="performance">
-        <motion.div variants={item} className="flex flex-wrap items-end gap-4">
-          <div className="min-w-0">
-            <div className="eyebrow"><Scramble text="CREAMFLOW / PERFORMANCE" animated={animated} /></div>
-            <h1 className="mt-1.5 font-display text-[38px] leading-[40px] tracking-[-0.01em] text-text-1">Performance<br />
-              <span className="italic text-cream">{data?.synthetic ? "Synthetic ledger" : noData ? "No trades yet" : "Backtest and live"}</span></h1>
-            <p className="mt-1.5 text-[15px] text-text-2">Net of commissions, New York trading dates. Walk-forward months show totals only.</p>
-          </div>
-          {data?.synthetic && <span className="mb-1 rounded-full border border-warn/40 bg-warn/10 px-2.5 py-0.5 font-mono text-[10.5px] tracking-[0.08em] text-warn" data-synthetic-chip>SYNTHETIC DATA</span>}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+      <motion.div variants={stagger} initial="hidden" animate="show" className={PAGE_COLUMN} data-page="performance">
+        <motion.div variants={item}>
+          <PageHeader page={pageById("performance")}
+            eyebrow={<Scramble text="CREAMFLOW / PERFORMANCE" animated={animated} />}
+            title={<>Performance<br /><span className="italic text-cream">{data?.synthetic ? "Synthetic ledger" : noData ? "No trades yet" : "Backtest and live"}</span></>}
+            subtitle="Net of commissions, New York trading dates. Walk-forward months show totals only."
+            after={data?.synthetic && <span className="mb-1 rounded-full border border-warn/40 bg-warn/10 px-2.5 py-0.5 font-mono text-[11px] tracking-[0.08em] text-warn" data-synthetic-chip>SYNTHETIC DATA</span>}
+            right={<>
             <div className="relative flex w-[212px] justify-end" data-filter-slot>
               <AnimatePresence initial={false} mode="popLayout">
                 <motion.div key={realMode ? "account" : "plan"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: animated ? 0.2 : 0 }}>
@@ -344,7 +348,7 @@ export function PerformancePage() {
             <AnimatedTabs variant="segment" layoutId="unit" animated={animated} activeTab={unit} onChange={(v) => setUnit(v as Unit)} tabs={[{ id: "usd", label: "$" }, { id: "r", label: "R" }]} className="h-8 w-[84px]" />
             <button type="button" onClick={exportCsv} className="flex h-8 items-center gap-2 rounded-sm bg-gold px-3 text-[13px] font-medium text-[#1a1208] transition-transform duration-150 hover:brightness-105 active:scale-[.98]" data-export-csv>
               <Download className="size-3.5" aria-hidden="true" />Export CSV</button>
-          </div>
+          </>} />
         </motion.div>
 
         {refused && (
@@ -394,7 +398,7 @@ export function PerformancePage() {
             <motion.div variants={item}><Reveal show={!!data.breakdown} data-breakdown-reveal="">{data.breakdown && <AccountBreakdown data={data.breakdown} focus={null} onPick={pickAccount}
               editable={(n) => !!data.accounts.find((a) => a.name === n)?.editable} onEdit={editAccount} />}</Reveal></motion.div>
             {Object.keys(data.per_phase).length > 1 && (
-              <motion.div variants={item} className="mt-3 flex flex-wrap gap-2 font-mono text-[11.5px] text-text-2" data-per-phase>
+              <motion.div variants={item} className="mt-3 flex flex-wrap gap-2 font-mono text-[12px] text-text-2" data-per-phase>
                 {Object.entries(data.per_phase).map(([ph, st]) => (
                   <span key={ph} className="rounded-xs border border-line-strong px-2 py-1">{st.label}: {st.trades} trades · <span className={pnlClass(st.net_usd)}>{money(st.net_usd)}</span> · {st.r_per_trade === null ? "—" : rr(st.r_per_trade)}/trade</span>
                 ))}
@@ -404,7 +408,7 @@ export function PerformancePage() {
             <motion.div variants={item} className="mt-7">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <AnimatedTabs variant="underline" layoutId="perf-tabs" animated={animated} activeTab={tab} onChange={setTab} tabs={TABS} ariaLabel="Performance views" />
-                <div className="flex items-center gap-2 font-mono text-[11px] text-text-3 max-[1199px]:w-full" data-scope-chips>
+                <div className="flex items-center gap-2 font-mono text-[12px] text-text-3 max-[1199px]:w-full" data-scope-chips>
                   <span className="whitespace-nowrap rounded-xs border border-line-strong px-2 py-0.5" data-scope-chip>NQ · {viewReal ? viewAccount : (plan?.label ?? "strategy")}</span>
                   <span className="whitespace-nowrap rounded-xs border border-line-strong px-2 py-0.5">{viewReal ? "real trades" : "strategy backtest"}</span>
                   <span className="whitespace-nowrap rounded-xs border border-line-strong px-2 py-0.5">Eastern time</span>

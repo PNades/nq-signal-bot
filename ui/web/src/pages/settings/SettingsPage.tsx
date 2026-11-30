@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { useAnimated, useEffectsState, type EffectsSetting } from "@/effects";
 import { registerLeaveGuard } from "@/lib/leave-guard";
 import { notify } from "@/lib/notify";
-import { FooterPage, PageHeader, Skeleton } from "@/shell/page";
+import { FooterPage, PageHeader, Skeleton, PAGE_COLUMN } from "@/shell/page";
 import { pageById } from "@/shell/pages";
 import { Field, NumberInput, SegmentedControl, Switch, type FieldIssue } from "@/components/ui/form-controls";
 import { MarksSlider } from "@/components/ui/slider";
@@ -61,7 +61,7 @@ const FIELDS = ["risk_profile", "custom_risk_usd", "min_ev_r", "min_target_prob"
 function Panel({ id, title, titleItalic, children, className }: { id: string; title: string; titleItalic: string; children: React.ReactNode; className?: string }) {
   return (
     <section id={`set-${id}`} className={cn("scroll-mt-6 rounded-md border border-line-strong/70 bg-bg-1 p-5", className)} aria-labelledby={`set-${id}-h`}>
-      <h2 id={`set-${id}-h`} className="m-0 font-display text-[24px] font-normal leading-7 text-text-1">{title} <span className="italic text-cream">{titleItalic}</span></h2>
+      <h2 id={`set-${id}-h`} className="m-0 t-h2 text-text-1">{title} <span className="italic text-cream">{titleItalic}</span></h2>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -71,7 +71,7 @@ function LockedRow({ label, value, note = "changed through Claude Code" }: { lab
   return (
     <div className="flex items-center justify-between gap-4 border-b border-line-strong/40 py-2.5 last:border-b-0">
       <div className="flex items-center gap-2 text-[13.5px] text-text-2"><Lock className="size-3.5 text-text-3" aria-hidden="true" />{label}</div>
-      <div className="text-right"><div className="font-mono text-[14px] text-text-1">{value}</div><div className="text-[11.5px] text-text-3">{note}</div></div>
+      <div className="text-right"><div className="font-mono text-[14px] text-text-1">{value}</div><div className="text-[12px] text-text-3">{note}</div></div>
     </div>
   );
 }
@@ -133,7 +133,7 @@ export function SettingsPage({ onEffects }: { onEffects: (s: EffectsSetting) => 
 
   if (error) {
     return (
-      <div className="mx-auto flex max-w-[880px] flex-col gap-6 px-6 pt-7">
+      <div className={cn(PAGE_COLUMN, "flex flex-col gap-6")}>
         <PageHeader page={pageById("settings")} />
         <div className="flex items-start gap-3 rounded-md border border-line-strong bg-bg-1 p-5" role="alert">
           <HardDrive className="mt-0.5 size-5 text-warn" aria-hidden="true" />
@@ -144,7 +144,7 @@ export function SettingsPage({ onEffects }: { onEffects: (s: EffectsSetting) => 
     );
   }
   // the skeleton uses the loaded page's container, so the heading doesn't move when the data arrives (it jumped 42 px)
-  if (!data) return <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 pt-7 min-[1440px]:px-8" aria-busy="true"><PageHeader page={pageById("settings")} /><Skeleton className="h-[420px]" /></div>;
+  if (!data) return <div className={cn(PAGE_COLUMN, "flex flex-col gap-6")} aria-busy="true"><PageHeader page={pageById("settings")} /><Skeleton className="h-[420px]" /></div>;
 
   const a = original;
   const d = row?.derived;
@@ -157,7 +157,7 @@ export function SettingsPage({ onEffects }: { onEffects: (s: EffectsSetting) => 
 
   return (
     <FooterPage>
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 pt-7 min-[1440px]:px-8">
+      <div className={cn(PAGE_COLUMN, "flex flex-col gap-6")}>
         <PageHeader page={pageById("settings")} />
         <div className="grid grid-cols-1 gap-6 min-[1100px]:grid-cols-[200px_minmax(0,880px)]">
           {/* the sticky section list */}
@@ -178,7 +178,7 @@ export function SettingsPage({ onEffects }: { onEffects: (s: EffectsSetting) => 
               <span className="eyebrow">Account</span>
               {data.accounts.length === 0 ? <span className="text-[13.5px] text-text-2">No accounts yet: add one on the Accounts page.</span> : (
                 <SegmentedControl label="Account" value={name ?? ""} animated={animated} onChange={(v) => setName(v)}
-                  options={data.accounts.map((r) => ({ value: String(r.account.name), label: <span className="font-mono">{String(r.account.name)}{r.account.draft ? <span className="ml-1.5 text-[10px] text-warn">DRAFT</span> : null}</span> }))} />
+                  options={data.accounts.map((r) => ({ value: String(r.account.name), label: <span className="font-mono">{String(r.account.name)}{r.account.draft ? <span className="ml-1.5 text-[11px] text-warn">DRAFT</span> : null}</span> }))} />
               )}
             </div>
 
@@ -197,7 +197,7 @@ export function SettingsPage({ onEffects }: { onEffects: (s: EffectsSetting) => 
                         </div>
                         <span className="text-[12.5px] leading-[18px] text-text-2">{p.pick}</span>
                         <span className="text-[12px] leading-4 text-text-3">{p.use}</span>
-                        <dl className="m-0 mt-1 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line-strong/50 pt-2 font-mono text-[11.5px]">
+                        <dl className="m-0 mt-1 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line-strong/50 pt-2 font-mono text-[12px]">
                           {["trades / week", "win rate", "avg R", "losing-day odds"].map((k) => (
                             <div key={k} className="contents"><dt className="text-text-3">{k}</dt><dd className="m-0 text-right text-text-2">n/a</dd></div>
                           ))}

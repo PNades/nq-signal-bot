@@ -164,7 +164,7 @@ export function CommandPalette({ items, onSelect, onDismiss, open, animated = tr
                   {item.shortcut && (
                     <span className="ml-auto flex shrink-0 items-center gap-1">
                       {item.shortcut.map((key) => (
-                        <span key={key} className="flex h-[18px] min-w-[18px] items-center justify-center rounded-xs border border-line-strong px-1 font-mono text-[10.5px] text-text-2">{key}</span>
+                        <span key={key} className="flex h-[18px] min-w-[18px] items-center justify-center rounded-xs border border-line-strong px-1 font-mono text-[11px] text-text-2">{key}</span>
                       ))}
                     </span>
                   )}

@@ -119,7 +119,7 @@ def test_emergency_page_works_without_the_app_and_without_the_ssd(tmp_path):
     t = r.text
     assert "<script" not in t.lower()
     assert '<meta http-equiv="refresh"' in t
-    for word in ("KILL", "FLATTEN ALL", "PAUSE", "RESUME"):
+    for word in ("KILL", "FLAT ALL", "PAUSE", "RESUME"):
         assert f">{word}</button>" in t
     assert t.count('name="token" value="tok-123"') == 4
     assert "SSD not found" in t and "the SSD isn't found" in t
@@ -137,7 +137,7 @@ def test_emergency_form_posts_to_the_same_action_path(tmp_path, paths):
     r = c.post("/emergency/action", content="action=flat&token=tok-123", headers=form, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/emergency?r=")
     page = c.get(r.headers["location"]).text
-    assert "FLATTEN ALL: nothing was sent." in page and "step 22" in page
+    assert "FLAT ALL: nothing was sent." in page and "step 22" in page
     assert read_jsonl(paths.log_dir / actions.ACTION_LOG)[-1]["source"] == "emergency page"
     assert c.post("/emergency/action", content="action=reverse&token=tok-123", headers=form).status_code == 400
 
@@ -152,7 +152,7 @@ def test_a_missing_stale_or_failed_build_serves_the_controls_with_the_reason(tmp
     r = c.get("/")
     assert r.status_code == 200
     assert reason in r.text
-    assert ">FLATTEN ALL</button>" in r.text and ">KILL</button>" in r.text
+    assert ">FLAT ALL</button>" in r.text and ">KILL</button>" in r.text
     assert "<script" not in r.text.lower()
 
 

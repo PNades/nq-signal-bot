@@ -7,6 +7,7 @@ import { ArrowLeft, BookmarkPlus, CircleAlert, Clock, Trash2 } from "lucide-reac
 import { ApiError, postJson } from "@/lib/api";
 import { money, money0 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PAGE_COLUMN } from "@/shell/page";
 import { useAnimated } from "@/effects";
 import { registerLeaveGuard } from "@/lib/leave-guard";
 import { notify } from "@/lib/notify";
@@ -124,8 +125,8 @@ function StopRow({ label, v, note }: { label: string; v: Record<string, number |
     <div>
       <dt className="text-[12.5px] text-text-2">{label}</dt>
       <dd className="m-0 mt-1 grid grid-cols-2 gap-2">
-        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.passive ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="text-[11.5px] text-text-3">limit entry</span></span>
-        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.marketable ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="text-[11.5px] text-text-3">marketable / stop-limit</span></span>
+        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.passive ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="text-[12px] text-text-3">limit entry</span></span>
+        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.marketable ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="text-[12px] text-text-3">marketable / stop-limit</span></span>
       </dd>
       <dd className="m-0 mt-1 text-[12px] text-text-3">{note}</dd>
     </div>
@@ -256,10 +257,15 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
     } catch (e) { setSaveError(e instanceof Error ? e.message : String(e)); }
   };
 
-  const d = report?.derived;
+  // the live summary keeps the last numbers that parsed while a field is invalid, dimmed with a note, instead of
+  // blanking (design pass 2026-11-30, finding 39)
+  const lastDerived = useRef<NonNullable<Report["derived"]> | null>(report?.derived ?? null);
+  if (report?.derived) lastDerived.current = report.derived;
+  const stale = !report?.derived && lastDerived.current !== null;
+  const d = report?.derived ?? lastDerived.current;
   const isNew = !original;
   return (
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 pt-7 min-[1440px]:px-8" data-account-form>
+    <div className={cn(PAGE_COLUMN, "flex flex-col gap-6")} data-account-form>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={onClose} className={cn(btn.ghost, "-ml-3")}><ArrowLeft className="size-4" aria-hidden="true" />{backLabel}</button>
         <div className="flex flex-wrap items-center gap-2">
@@ -277,7 +283,9 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
       </header>
 
       {saveError && (
-        <div ref={errorSummary} tabIndex={-1} className="rounded-sm border-l-2 border-crit bg-crit/10 px-4 py-3 text-[13.5px] outline-none" role="alert">
+        <div ref={errorSummary} tabIndex={-1}
+          // a side bar on a square box, like the banners (finding 42: the bar sat on a rounded box)
+          className="border-l-2 border-crit bg-crit/10 px-4 py-3 text-[13.5px] outline-none" role="alert">
           <div className="font-semibold text-text-1">{saveError}</div>
           {errors.length > 0 && <ul className="m-0 mt-1.5 list-none p-0">{errors.map((i, k) => (
             <li key={k}><a href={`#fld-${i.field}`} className="text-crit underline underline-offset-2" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>(`[data-field="fld-${i.field}"] input, [data-field="fld-${i.field}"] button`)?.focus(); }}>{i.field}: {i.message}</a></li>
@@ -296,7 +304,7 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
           </section>
           {GROUPS.map((g) => (
             <section key={g.id} className="rounded-md border border-line-strong/70 bg-bg-1 p-5" aria-labelledby={`grp-${g.id}`}>
-              <h2 id={`grp-${g.id}`} className="m-0 font-display text-[24px] font-normal leading-7 text-text-1">{g.title} <span className="italic text-cream">{g.titleItalic}</span></h2>
+              <h2 id={`grp-${g.id}`} className="m-0 t-h2 text-text-1">{g.title} <span className="italic text-cream">{g.titleItalic}</span></h2>
               <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
                 {g.fields.filter((f) => !f.when || f.when(acc)).map((f) => (
                   <Field key={f.key} label={f.label} htmlFor={`fld-${f.key}`} unit={SUFFIXED.has(f.kind) ? undefined : f.unit} help={f.help} issues={issuesOf(f.key)} wide={f.wide}>
@@ -342,8 +350,9 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
         {/* the sticky summary: what the account's rules give, live as you type (server-computed) */}
         <aside className="min-[1200px]:sticky min-[1200px]:top-6 h-fit rounded-md border border-line-strong/70 bg-bg-2 p-5" aria-label="Live summary" data-summary>
           <div className="eyebrow">Live summary</div>
+          {stale && <p className="m-0 mt-2 text-[12px] text-warn" data-summary-stale>The last numbers that parsed: fix the marked fields to update them.</p>}
           {!d ? <p className="mt-3 text-[13px] text-text-3">The account doesn't parse yet: fix the marked fields.</p> : (
-            <dl className="m-0 mt-3 flex flex-col gap-3.5">
+            <dl className={cn("m-0 mt-3 flex flex-col gap-3.5", stale && "opacity-45")} aria-busy={stale || undefined}>
               <div><dt className="text-[12.5px] text-text-2">Daily profit limit</dt><dd className="m-0 mt-0.5 font-mono text-[20px] text-text-1">{d.daily_profit_limit_usd != null ? money(d.daily_profit_limit_usd, false) : "none"}</dd>
                 {d.daily_profit_limit_note && <dd className="m-0 text-[12px] text-text-3">{d.daily_profit_limit_note}</dd>}</div>
               <div><dt className="text-[12.5px] text-text-2">Risk per trade</dt><dd className="m-0 mt-0.5 font-mono text-[20px] text-text-1">{money(d.risk_usd_per_trade ?? 0, false)} <span className="text-[13px] text-text-3">{d.fraction} · cap {money(d.risk_cap_usd ?? 0, false)}</span></dd></div>

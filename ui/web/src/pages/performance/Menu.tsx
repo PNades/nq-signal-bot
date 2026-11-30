@@ -70,10 +70,10 @@ export function Menu<T extends string>({ value, options, onChange, icon, label, 
               {shown.map((o, i) => (
                 <li key={o.id} role="presentation">
                   {o.group && o.group !== shown[i - 1]?.group && (
-                    <span className="flex items-end px-3 pb-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-text-3" style={{ height: GROUP_HEADING_PX }} data-menu-group={o.group}>{o.group}</span>
+                    <span className="flex items-end px-3 pb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-text-3" style={{ height: GROUP_HEADING_PX }} data-menu-group={o.group}>{o.group}</span>
                   )}
                   <button type="button" role="option" aria-selected={o.id === value} onClick={() => { onChange(o.id); setOpen(false); }} className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-white/[.04]">
-                    <span className="min-w-0 flex-1"><span className="block text-[13px] text-text-1">{o.name}</span>{o.sub && <span className="block text-[11.5px] text-text-3">{o.sub}</span>}</span>
+                    <span className="min-w-0 flex-1"><span className="block text-[13px] text-text-1">{o.name}</span>{o.sub && <span className="block text-[12px] text-text-3">{o.sub}</span>}</span>
                     {o.id === value && <Check className="size-3.5 text-gold" aria-hidden="true" />}
                   </button>
                 </li>

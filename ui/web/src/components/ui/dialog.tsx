@@ -36,7 +36,7 @@ export function Dialog({ open, onOpenChange, title, titleItalic, description, ch
             wide && "w-[min(94vw,640px)]")}>
           <div className="flex items-start justify-between gap-4">
             <div>
-              <D.Title className="m-0 font-display text-[26px] font-normal leading-[30px] text-text-1">{title}{titleItalic && <> <span className="italic text-cream">{titleItalic}</span></>}</D.Title>
+              <D.Title className="m-0 t-h2 text-text-1">{title}{titleItalic && <> <span className="italic text-cream">{titleItalic}</span></>}</D.Title>
               {description ? <D.Description className="m-0 mt-1.5 text-[13.5px] leading-5 text-text-2">{description}</D.Description> : <D.Description className="sr-only">{String(title)}</D.Description>}
             </div>
             <D.Close disabled={busy} aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-sm text-text-2 hover:bg-bg-2 hover:text-text-1"><X className="size-4" aria-hidden="true" /></D.Close>

@@ -18,7 +18,7 @@ export interface ConfirmItem { icon: ReactNode; label: ReactNode; count?: ReactN
 
 function Keycap({ k, onRed = false }: { k: string; onRed?: boolean }) {
   return (
-    <kbd className={cn("rounded-xs border px-1.5 font-mono text-[10.5px] font-normal leading-[18px]",
+    <kbd className={cn("rounded-xs border px-1.5 font-mono text-[11px] font-normal leading-[18px]",
       onRed ? "border-white/35 bg-white/10 text-white/90" : "border-line-strong bg-bg-1 text-text-2")}>{k}</kbd>
   );
 }
@@ -80,7 +80,7 @@ export function ConfirmDialog({ open, onOpenChange, onConfirm, icon, eyebrow, ti
             <span className="grid size-11 shrink-0 place-items-center rounded-md bg-crit-fill text-white shadow-[0_6px_18px_rgba(212,35,42,.45)] [&_svg]:size-6" aria-hidden="true">{icon}</span>
             <div className="min-w-0">
               {eyebrow && <div className="eyebrow text-text-2">{eyebrow}</div>}
-              <h2 id="cf-confirm-title" className="m-0 mt-1.5 font-display text-[28px] font-normal leading-[1.05] tracking-[-0.01em] text-text-1">
+              <h2 id="cf-confirm-title" className="m-0 mt-1.5 t-h2 tracking-[-0.01em] text-text-1">
                 {title}{titleItalic && <> <span className="italic text-cream">{titleItalic}</span></>}
               </h2>
             </div>
@@ -92,7 +92,7 @@ export function ConfirmDialog({ open, onOpenChange, onConfirm, icon, eyebrow, ti
                 <li key={i} className="flex items-start gap-3">
                   <span className="mt-0.5 text-crit [&_svg]:size-[18px]" aria-hidden="true">{it.icon}</span>
                   <span className="min-w-0 flex-1 text-[13.5px] leading-5 text-text-1">{it.label}
-                    {it.count !== undefined && <span className="ml-2 rounded-xs border border-line-strong px-1.5 py-px font-mono text-[11.5px] text-text-2">{it.count}</span>}
+                    {it.count !== undefined && <span className="ml-2 rounded-xs border border-line-strong px-1.5 py-px font-mono text-[12px] text-text-2">{it.count}</span>}
                   </span>
                 </li>
               ))}

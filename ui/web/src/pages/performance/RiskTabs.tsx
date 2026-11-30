@@ -105,7 +105,7 @@ export function RiskTab({ tab, realMode, account, note = null, range, planId, ho
       <AnimatePresence initial={false} mode="popLayout">
         <motion.div key={`${key}:${note ? 1 : 0}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: animated ? 0.2 : 0, ease: "easeOut" }}>
           {/* the "All accounts" note crossfades with the view it belongs to (owner 2026-11-16) */}
-          {note && <p className="mb-2 rounded-sm border border-info/30 bg-info/[.07] px-3 py-1.5 font-mono text-[11.5px] text-text-2" data-account-note>{note}</p>}
+          {note && <p className="mb-2 rounded-sm border border-info/30 bg-info/[.07] px-3 py-1.5 font-mono text-[12px] text-text-2" data-account-note>{note}</p>}
           {body}
         </motion.div>
       </AnimatePresence>
@@ -173,7 +173,7 @@ function AccountMonteCarlo({ m, onHorizon, animated, variant }: { m: McAccount; 
       {header(f.stage === "evaluation" ? "· evaluation" : "· funded")}
       <AccountPanels f={f} horizon={m.horizon} variant={variant} animated={animated} />
       {f.stage === "funded" && f.start.cycle_from && (
-        <p className="-mt-1 font-mono text-[11px] text-text-3" data-cycle-note>
+        <p className="-mt-1 font-mono text-[12px] text-text-3" data-cycle-note>
           Payout cycle from {f.start.cycle_from === "today (assumed)" ? "today: assumed until the engine records payouts (step 22); set the last payout date on the Accounts page to place it" : f.start.cycle_from}.</p>
       )}
       <Legend items={legendFor(f.base, f.base.events, true)} />

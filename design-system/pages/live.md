@@ -7,7 +7,7 @@
   distance to payout) with tabs per account; open position with stop/target; last alerts.
 - Main chart (shared component, live data source) and the GEX snapshot radial side by side at ≥ 1440 px, stacked below.
 - Level ladder (role chip, state, since-cross facts, P(held)) beside the chart.
-- Action row: KILL, FLATTEN, PAUSE / RESUME, Resolve, Confirm state, Payout taken, New evaluation; balance and floor entry.
+- Action row: KILL, FLAT ALL, PAUSE / RESUME, Resolve, Confirm state, Payout taken, New evaluation; balance and floor entry.
 
 ## Rules specific to this page
 - **Calm is forced** whenever the live engine runs on this machine during market hours; the chart still updates live.

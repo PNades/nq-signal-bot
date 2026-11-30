@@ -1,5 +1,5 @@
 /* The /emergency page (SPEC §9b kill/flat fallback): plain, large, system fonts, no scripts, no remote anything.
-   CreamFlow's colours (MASTER §3): near-black background, KILL / FLATTEN on the crit fill with white words. */
+   CreamFlow's colours (MASTER §3): near-black background, KILL / FLAT ALL on the crit fill with white words. */
 html { background: #111111; color: #eeeeee; }
 body { margin: 0; font: 15px/22px system-ui, "Segoe UI", sans-serif; }
 main { max-width: 860px; margin: 0 auto; padding: 28px 24px 48px; }

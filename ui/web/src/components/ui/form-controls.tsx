@@ -25,7 +25,7 @@ export function Field({ label, htmlFor, unit, help, issues = [], children, class
   const warn = issues.find((i) => i.level === "warning");
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", wide && "sm:col-span-2", className)} data-field={htmlFor}>
-      <label htmlFor={htmlFor} className="text-[12.5px] font-medium leading-4 text-text-2">{label}{unit && <span className="ml-1 font-mono text-[11px] text-text-3">{unit}</span>}</label>
+      <label htmlFor={htmlFor} className="text-[12.5px] font-medium leading-4 text-text-2">{label}{unit && <span className="ml-1 font-mono text-[12px] text-text-3">{unit}</span>}</label>
       <div aria-describedby={err || warn || help ? id : undefined}>{children}</div>
       {err ? <p id={id} className="m-0 flex items-start gap-1.5 text-[12px] leading-4 text-crit"><CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{err.message}</p>
         : warn ? <p id={id} className="m-0 flex items-start gap-1.5 text-[12px] leading-4 text-warn"><TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{warn.message}</p>
@@ -59,7 +59,7 @@ export function NumberInput({ id, value, onChange, unit, scale = 1, step, invali
           if (Number.isFinite(n)) onChange(n / scale);
         }}
         className="h-full min-w-0 flex-1 bg-transparent px-2 text-right font-mono text-[13.5px] text-text-1 outline-none placeholder:text-text-3" />
-      {unit && unit !== "$" && <span className="pr-2.5 font-mono text-[11.5px] text-text-3">{unit}</span>}
+      {unit && unit !== "$" && <span className="pr-2.5 font-mono text-[12px] text-text-3">{unit}</span>}
     </div>
   );
 }

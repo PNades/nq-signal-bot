@@ -96,7 +96,7 @@ export function ShortcutsDialog({ groups, open, onOpenChange, animated = true, t
                           <span className="flex shrink-0 items-center gap-2">
                             {alts(item.keys).map((combo, ai) => (
                               <React.Fragment key={combo}>
-                                {ai > 0 && <span className="text-[11px] text-text-3">or</span>}
+                                {ai > 0 && <span className="text-[12px] text-text-3">or</span>}
                                 <span className="flex items-center gap-[3px]">{parse(combo).map((k, ki) => <Cap key={k + ki} label={k} />)}</span>
                               </React.Fragment>
                             ))}

@@ -5,7 +5,9 @@
 //   while the dock is minimized; it slides between the two (220 ms, ease-out), instantly in Calm;
 // - the count of changed fields, the reason when saving is blocked, a note (changes apply between trades, §9b);
 // - buttons: Reset (undo every change, stay), Discard (undo every change and leave the editor; shown when the page
-//   gives `onDiscard`), and Save (or the page's own label, e.g. Add account).
+//   gives `onDiscard`), and Save (or the page's own label, e.g. Add account). Where both show, they read and look
+//   different (design pass 2026-11-30, finding 39): "Undo changes" is the outlined button, "Discard and close" a quiet
+//   text button that says it leaves.
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CircleCheck, CircleAlert, LoaderCircle, TriangleAlert } from "lucide-react";
@@ -58,11 +60,11 @@ export function UnsavedChanges({ open, count, saving, error, blocked, onSave, on
           <span className="ml-2 flex items-center gap-1.5">
             <button type="button" onClick={onReset} disabled={saving || count === 0} data-reset
               data-hint="Undo every unsaved change and stay here"
-              className="h-8 rounded-full border border-line-strong bg-bg-2 px-3.5 text-[13px] text-text-1 hover:border-text-3 disabled:cursor-not-allowed disabled:opacity-45">{resetLabel ?? "Reset"}</button>
+              className="h-8 rounded-full border border-line-strong bg-bg-2 px-3.5 text-[13px] text-text-1 hover:border-text-3 disabled:cursor-not-allowed disabled:opacity-45">{resetLabel ?? (onDiscard ? "Undo changes" : "Reset")}</button>
             {onDiscard && (
               <button type="button" onClick={onDiscard} disabled={saving} data-discard
                 data-hint="Undo every unsaved change and close the editor"
-                className="h-8 rounded-full border border-line-strong bg-bg-2 px-3.5 text-[13px] text-text-1 hover:border-text-3 disabled:opacity-45">Discard</button>
+                className="h-8 rounded-full px-3 text-[13px] text-text-2 underline-offset-4 hover:text-text-1 hover:underline disabled:opacity-45">Discard and close</button>
             )}
             <button type="button" onClick={onSave} disabled={saving || !!blocked} data-save
               className="h-8 rounded-full bg-cream px-4 text-[13px] font-semibold text-[#081a1b] hover:bg-[#fff0e0] disabled:cursor-not-allowed disabled:opacity-45">{saveLabel}</button>

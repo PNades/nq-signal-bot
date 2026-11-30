@@ -1,7 +1,7 @@
 """The no-JavaScript emergency page (SPEC §9b kill/flat fallback, layer 1).
 
 Rendered by the Python server from `templates/`, never from the SPA's `dist/`, so it works when the SPA build is
-missing, stale, failed its audit or crashes in the browser: plain HTML form buttons KILL, FLATTEN ALL and
+missing, stale, failed its audit or crashes in the browser: plain HTML form buttons KILL, FLAT ALL and
 PAUSE / RESUME that post to the same action path as the SPA's controls, plus a read-only table of the engine status
 and each account's state, refreshed by `<meta http-equiv="refresh">`. It renders without the SSD too. When the SPA
 can't be served, `/` shows the same page with the reason at the top.
@@ -20,7 +20,7 @@ TEMPLATES = Path(__file__).resolve().parent / "templates"
 # SPEC §9b: the emergency page refreshes itself; a few seconds keeps the state table current without hammering
 REFRESH_SEC = 5
 ET = ZoneInfo("America/New_York")
-RESULT_WORDS = {"flat": "FLATTEN ALL", "kill": "KILL", "pause": "PAUSE", "resume": "RESUME"}
+RESULT_WORDS = {"flat": "FLAT ALL", "kill": "KILL", "pause": "PAUSE", "resume": "RESUME"}
 
 
 def css() -> str:
@@ -39,7 +39,7 @@ def can_trade(a: dict[str, Any]) -> bool:
 
 def _accounts_table(accounts: list[dict[str, Any]], ssd_found: bool) -> str:
     if not ssd_found:
-        return "<p>Accounts can't be read: the SSD isn't found. KILL and FLATTEN ALL still act on every account.</p>"
+        return "<p>Accounts can't be read: the SSD isn't found. KILL and FLAT ALL still act on every account.</p>"
     if not accounts:
         return "<p>No accounts saved yet.</p>"
     trading = [a for a in accounts if can_trade(a)]

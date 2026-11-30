@@ -373,7 +373,7 @@ export function DeltaNumberTicker({
       <span className="relative inline-grid shrink-0 justify-items-end" onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
         {chips.map((chip) => <Chip key={chip.id} chip={chip} reduced={reduced} valueRef={valueRef} onGone={removeChip} />)}
         {tooltip && current && (
-          <span role="tooltip" data-shown={hover ? "true" : "false"} className="pointer-events-none absolute bottom-full right-0 z-10 mb-1.5 whitespace-nowrap rounded-xs bg-bg-3 px-2 py-1 text-[11px] font-medium leading-none text-text-1 opacity-0 transition-opacity duration-150 group-focus-visible:opacity-100 data-[shown=true]:opacity-100">
+          <span role="tooltip" data-shown={hover ? "true" : "false"} className="pointer-events-none absolute bottom-full right-0 z-10 mb-1.5 whitespace-nowrap rounded-xs bg-bg-3 px-2 py-1 text-[12px] font-medium leading-none text-text-1 opacity-0 transition-opacity duration-150 group-focus-visible:opacity-100 data-[shown=true]:opacity-100">
             from {current.from}{changedAt ? ` at ${changedAt}` : ""}
           </span>
         )}

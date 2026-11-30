@@ -9,9 +9,11 @@
 //   (where the owner reads candle tops on the crosshair); no OHLC box; the card never covers the price axis;
 // - the axis carries only the last price and the trade's entry, stop and target tags.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CandlestickSeries, ColorType, CrosshairMode, LineStyle, createChart, type IChartApi, type ISeriesApi, type Time, type UTCTimestamp } from "lightweight-charts";
+import { CandlestickSeries, ColorType, CrosshairMode, LineStyle, createChart, type Coordinate, type IChartApi, type ISeriesApi, type Time, type UTCTimestamp } from "lightweight-charts";
 import { Expand, Minimize } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { price } from "@/lib/format";
+import { TH } from "@/lib/table";
 import type { Half, Level, MapName, MapSnap } from "@/pages/review/types";
 import { clockOf, roleAt, segAt } from "./data";
 import { attachWheelZoom } from "./wheelZoom";
@@ -25,8 +27,14 @@ export const LAYERS = [
 export type LayerId = (typeof LAYERS)[number]["id"];
 export type ChartView = "focus" | "table";
 const CHAINS: Record<"NQ" | "ES", MapName[]> = { NQ: ["QQQ", "NDXP"], ES: ["SPY", "SPX"] };
-/** Half a time label's width ("07:45" in 11-px Geist Mono is ≈ 34 px) plus 2 px: closer to the left edge, it would be cut. */
-const EDGE_LABEL_PX = 19;
+/** Half a time label's width ("07:45" in 12-px Geist Mono is ≈ 37 px) plus 2 px: closer to the left edge, it would be cut. */
+const EDGE_LABEL_PX = 21;
+/** Axis text: MASTER §4.2 --t-caption (12 px, axis labels in mono; it was 11, design pass 2026-11-30, finding 22). */
+const AXIS_FONT_PX = 12;
+/** A price tick label closer than this to an axis tag (entry, stop, target, last price) is left out: half a tag's height
+ *  (≈ 19 px at 12 px) plus half the label's (12 px) plus 1 px, so no tag ever paints over a tick label (finding 5). */
+const TAG_CLEAR_PX = 17;
+const fmtPrice = (p: number) => p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const VISIBLE_BARS = 150;     // bars in view when a card opens (the rest scrolls back to 18:00)
 const CARD_W = 300;           // the hover card's width
 const TIP_ITEMS = 8;          // objects in one hover card at most
@@ -74,7 +82,7 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
 }) {
   const box = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
-  const api = useRef<{ chart: IChartApi; series: ISeriesApi<"Candlestick">; overlay: ReviewOverlay } | null>(null);
+  const api = useRef<{ chart: IChartApi; series: ISeriesApi<"Candlestick">; overlay: ReviewOverlay; tags: { trade: number[]; last: number | null } } | null>(null);
   // the hover card: React renders it only when the objects under the pointer change; a pointer move only writes its
   // position to the element (`placeTip`), and the chart redraws for the hover only when the highlighted line changes
   const [tip, setTipState] = useState<Tip>(null);
@@ -107,9 +115,26 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
     // none at or left of it, the library's own format otherwise (null)
     const edgeCut = { t: -Infinity };
     const edgeTick = (t: Time) => (typeof t === "number" && t <= edgeCut.t ? "" : null);
+    // the price axis (finding 5): tick labels near a tag are left out; the tags' prices live in `tags` (the trade's lines
+    // and the last close), and a change of either rebuilds the ticks (priceScale().applyOptions({}))
+    const tags = { trade: [] as number[], last: null as number | null };
+    let candles: ISeriesApi<"Candlestick"> | null = null;
+    const tickLabels = (prices: number[]) => {
+      const s = candles;
+      if (!s) return prices.map(fmtPrice);
+      const at = [...tags.trade, ...(tags.last === null ? [] : [tags.last])].map((p) => s.priceToCoordinate(p)).filter((y): y is Coordinate => y !== null);
+      let hidden = 0;
+      const out = prices.map((p) => {
+        const y = s.priceToCoordinate(p);
+        if (y !== null && at.some((t) => Math.abs(t - y) < TAG_CLEAR_PX)) { hidden++; return ""; }
+        return fmtPrice(p);
+      });
+      box.current?.setAttribute("data-axis-hidden", String(hidden));
+      return out;
+    };
     const chart = createChart(el, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--color-text-3"), fontFamily: "Geist Mono Variable, monospace", fontSize: 11, attributionLogo: true },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--color-text-3"), fontFamily: "Geist Mono Variable, monospace", fontSize: AXIS_FONT_PX, attributionLogo: true },
       grid: { vertLines: { visible: false }, horzLines: { color: css("--color-line-chart") } },
       // entireTextOnly: a price label that wouldn't fit whole at the top or bottom edge is left out (design pass 2026-11-30)
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.08 }, entireTextOnly: true },
@@ -120,7 +145,7 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
         vertLine: { color: "rgba(255,224,194,.4)", style: LineStyle.Dashed, labelBackgroundColor: css("--color-bg-3") },
         horzLine: { color: "rgba(255,224,194,.4)", style: LineStyle.Dashed, labelBackgroundColor: css("--color-bg-3") },
       },
-      localization: { priceFormatter: (p: number) => p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+      localization: { priceFormatter: fmtPrice, tickmarksPriceFormatter: tickLabels },
       // the wheel and trackpad zoom is ours (wheelZoom.ts, owner 2026-11-24): further per trackpad gesture, a mouse notch
       // still comfortable; drag, axis drag and touch pinch stay the library's
       handleScale: { mouseWheel: false },
@@ -143,10 +168,11 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
       borderDownColor: "#9AA8F0", wickUpColor: "rgba(239,230,210,.75)", wickDownColor: "rgba(132,148,230,.85)",
       priceLineVisible: false, lastValueVisible: true,
     });
+    candles = series;
     const overlay = new ReviewOverlay({ clock: 0, limit: 0, barTimes: [], levels: [], zones: [], touches: [], kings: [], orbs: [], trade: null, devVa: null, layers: {}, hover: null,
       focusUids: new Set(), ownZone: null, focus: false });
     series.attachPrimitive(overlay);
-    api.current = { chart, series, overlay };
+    api.current = { chart, series, overlay, tags };
     (window as unknown as { __cfOverlay?: ReviewOverlay }).__cfOverlay = overlay;   // the stage-4 shoot script reads it
     const onMove = (p: Parameters<Parameters<IChartApi["subscribeCrosshairMove"]>[0]>[0]) => {
       const a = api.current;
@@ -201,6 +227,9 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
       }
     }
     lastShown.current = { inst, n: data.length, first: shown[0]?.[0] ?? 0 };
+    // the last price's tag moved: the tick labels around it are worked out again
+    const lastClose = data.length ? data[data.length - 1].close : null;
+    if (lastClose !== a.tags.last) { a.tags.last = lastClose; a.series.priceScale().applyOptions({}); }
     a.overlay.set({ barTimes: shown.map((b) => b[0]) });
     setTip(null);
   }, [shown, inst, off]);
@@ -211,8 +240,10 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
     if (!a || !trade || inst !== "NQ") return;
     const mk = (price: number | null, color: string, title: string) => price == null ? null : a.series.createPriceLine({ price, color, lineVisible: false, axisLabelVisible: true, title });
     const lines = [mk(trade.target, "#5FD39B", "target"), mk(trade.stop, "#FF4F4F", "stop"), mk(trade.entry, "#FFE0C2", "entry")];
+    a.tags.trade = [trade.target, trade.stop, trade.entry].filter((x): x is number => x != null);
+    a.series.priceScale().applyOptions({});
     // on unmount the chart is removed first (the effect above): its series is gone with it, nothing to remove
-    return () => { if (api.current !== a) return; for (const l of lines) if (l) a.series.removePriceLine(l); };
+    return () => { if (api.current !== a) return; for (const l of lines) if (l) a.series.removePriceLine(l); a.tags.trade = []; a.series.priceScale().applyOptions({}); };
   }, [trade, inst]);
 
   // the overlay
@@ -332,14 +363,15 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
                 </div>
               );
             })}
-            {tip.hits.length > fit.items && <div className="mt-2 text-[11px] text-text-3">+{tip.hits.length - fit.items} more here</div>}
+            {tip.hits.length > fit.items && <div className="mt-2 text-[12px] text-text-3">+{tip.hits.length - fit.items} more here</div>}
           </div>
         )}
         {table && (
           <div className="absolute inset-0 overflow-auto" data-chart-table>
             <table className="w-full border-collapse text-[12px]">
-              <thead className="sticky top-0 bg-bg-1 text-left text-text-3">
-                <tr>{["Level", "Role", "State", "Band", "From price", "Timeline"].map((h) => <th key={h} className="eyebrow px-3 py-2 font-normal">{h}</th>)}</tr>
+              <thead className="sticky top-0 bg-bg-2 text-left text-text-3">
+                {/* the shared header style (lib/table.ts); price columns right-aligned with their numbers (findings 18, 35) */}
+                <tr>{["Level", "Role", "State", "Band", "From price", "Timeline"].map((h) => <th key={h} className={cn(TH, (h === "Band" || h === "From price") && "text-right")}>{h}</th>)}</tr>
               </thead>
               <tbody className="font-mono">
                 {devRows.map(({ k, name, p, dist }) => (
@@ -347,8 +379,8 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
                     <td className="px-3 py-1.5" style={{ color: DEV_VA_COLOR }}>{name}</td>
                     <td className="px-3 py-1.5 text-text-3">—</td>
                     <td className="px-3 py-1.5 text-text-2">developing</td>
-                    <td className="px-3 py-1.5 text-text-2">{p.toFixed(2)}</td>
-                    <td className="px-3 py-1.5 text-text-2">{dist > 0 ? "+" : dist < 0 ? "−" : ""}{Math.abs(dist).toFixed(2)}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right text-text-2">{price(p)}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right text-text-2">{dist > 0 ? "+" : dist < 0 ? "−" : ""}{price(Math.abs(dist))}</td>
                     <td className="px-3 py-1.5 font-sans text-text-2" data-timeline>today's value area, as of the clock</td>
                   </tr>
                 ))}
@@ -357,8 +389,8 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
                     <td className="px-3 py-1.5 text-text-1">{l.label}</td>
                     <td className="px-3 py-1.5" style={{ color: ROLE_COLOR[r?.[1] ?? "none"] }}>{r?.[1] ?? "—"}</td>
                     <td className="px-3 py-1.5 text-text-2">{r ? (r[2] ? (r[3] ? "provisional, crossed back" : "provisional") : r[4] ? `flipped ×${r[4]}` : "original") : "—"}</td>
-                    <td className="px-3 py-1.5 text-text-2">{band![0].toFixed(2)} – {band![1].toFixed(2)}</td>
-                    <td className="px-3 py-1.5 text-text-2">{dist > 0 ? "+" : dist < 0 ? "−" : ""}{Math.abs(dist).toFixed(2)}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right text-text-2">{price(band![0])} – {price(band![1])}</td>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-right text-text-2">{dist > 0 ? "+" : dist < 0 ? "−" : ""}{price(Math.abs(dist))}</td>
                     <td className="px-3 py-1.5 font-sans text-text-2" data-timeline>{roleStory(l, Math.min(limit, clock + 60), off).join(" · ")}</td>
                   </tr>
                 ))}

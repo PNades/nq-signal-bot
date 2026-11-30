@@ -13,7 +13,7 @@ all three widths unless a row says otherwise. Screenshots and the raw measuremen
 | # | What | Before | After |
 |---|---|---|---|
 | 7 | KILL / FLAT ALL with a dialog open | A Radix dialog's backdrop and the ? sheet's (z 50, blurred, from the top edge) covered the top bar: the hit test at the buttons' centres found the backdrop; the first click on FLAT ALL only closed the dialog (nothing posted); the first click on KILL didn't open its confirm. The palette already started below the bar. | Backdrops and boxes start at 52 px; the risk controls keep the pointer (a Radix dialog turns the page's off); the hit test finds the buttons; the first click on FLAT ALL posts it, on KILL opens the confirm (whose KILL posts), with any of the three dialogs open (a busy dialog is closed too: risk first). The kill confirm (z 70) still covers the bar. |
-| 27 | `/emergency` accounts | 9 rows, all "live", 6 of them archived | 3 rows (the accounts that can trade: saved, active, not archived) and "Not listed: 6 archived accounts (they don't trade)." The button keeps SPEC §9b's name FLATTEN ALL. |
+| 27 | `/emergency` accounts | 9 rows, all "live", 6 of them archived | 3 rows (the accounts that can trade: saved, active, not archived) and "Not listed: 6 archived accounts (they don't trade)." The button kept SPEC §9b's name FLATTEN ALL (renamed FLAT ALL in batch 2). |
 | 2 | KPI sparkline colour | the badge's tone: Net P&L's rising line red (rgb 255,123,110, badge −26.6 %), the flat Trades and Max drawdown lines green | its own direction (last point against the first): Net P&L green (rgb 95,211,155), falling lines red, flat lines gold |
 | 4 | $ → R | 38-39 different values in 595-616 ms, 19 of them dollars in R ("+21218.14R", "+4640.33R") | 2 values: the old, then the new in the next frame (no roll) |
 | 13 | Account switch (Prop, top-bar switcher) | the new name shown over the old account's numbers for 5-6 frames (11 on the first switch from All accounts), then a 578-612-ms roll from one account's numbers to the other's | 0 frames: on Performance the switcher keeps the shown account's name until the new numbers arrive, then both change in the same frame, at once; within one measure (same unit, same account) numbers still roll, now 400 ms (`--d-number`, was 600; the line morph 500 → 400) |
@@ -38,6 +38,5 @@ all three widths unless a row says otherwise. Screenshots and the raw measuremen
 - **1:** the italic "Cream" was seen in the design pass while five reviewers loaded the panel at once; it never
   appeared here, before or after. The change removes the only way an upright font string can draw italic glyphs (two
   faces under one family name); please look once in your own Chrome.
-- **27:** renaming the emergency page's FLATTEN ALL to FLAT ALL (the rest of the finding) would change SPEC §9b's wording,
-  so it waits for the owner.
+- **27:** the emergency page's FLATTEN ALL was renamed FLAT ALL in batch 2 (owner 2026-11-30, SPEC §9b updated).
 - Other findings stay for batches 2 and 3.

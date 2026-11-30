@@ -60,7 +60,12 @@ export function TopBar({ pageName, status, connected, onEffects, onNavigate, onO
       </button>
       {/* 1 px down and 1 px right (owner 2026-11-18): the middle of its capitals then sits between the wordmark's and
           the account name's letter middles (0.75 / 0.5 px), and it is 17 px from the wordmark; relative, so nothing moves */}
-      <div className="eyebrow relative left-px top-px hidden min-w-0 truncate min-[1180px]:block" data-crumb><span className="text-text-2">CREAMFLOW</span> / {pageName.toUpperCase()}</div>
+      {/* a fixed slot as wide as the longest page's breadcrumb (every name stacked invisibly in one grid cell), so the
+          account switcher after it stays put on every page (design pass 2026-11-30, finding 12) */}
+      <div className="eyebrow relative left-px top-px hidden shrink-0 grid-cols-1 min-[1180px]:grid" data-crumb>
+        {PAGES.map((p) => <span key={p.id} className="invisible col-start-1 row-start-1 whitespace-nowrap" aria-hidden="true">CREAMFLOW / {p.name.toUpperCase()}</span>)}
+        <span className="col-start-1 row-start-1 whitespace-nowrap"><span className="text-text-2">CREAMFLOW</span> / {pageName.toUpperCase()}</span>
+      </div>
       <AccountSwitcher accounts={status?.accounts ?? []} summary={status?.accounts_all ?? null} focus={focus} onFocus={onFocus} animated={animated}
         onManage={() => onNavigate("accounts")} onAdd={() => onOpenPath("/accounts/new")} />
       <div className="ml-auto flex shrink-0 items-center gap-2.5">
@@ -72,7 +77,7 @@ export function TopBar({ pageName, status, connected, onEffects, onNavigate, onO
           {!connected && <Clock className="size-3.5" aria-hidden="true" />}{etClock(now)} <span className="text-text-3">ET</span>
         </span>
         <EffectsButton onChange={onEffects} />
-        <button type="button" onClick={onPalette} className="hidden h-7 items-center rounded-sm border border-line px-2 font-mono text-[11px] text-text-3 hover:text-text-1 min-[1040px]:flex" aria-label="Open the command palette (Ctrl K)">Ctrl K</button>
+        <button type="button" onClick={onPalette} className="hidden h-7 items-center rounded-sm border border-line-strong px-2 font-mono text-[11px] text-text-3 hover:text-text-1 min-[1040px]:flex" aria-label="Open the command palette (Ctrl K)">Ctrl K</button>
         <NotificationBell animated={animated} />
         <RiskControls onResult={onResult} killOpen={killOpen} setKillOpen={setKillOpen} engineHere={status?.engine.here ?? false}
           accounts={(status?.accounts ?? []).filter((x) => !x.draft).length} />
@@ -88,7 +93,7 @@ export function TickerTape({ items, calm, note }: { items: TapeItem[]; calm: boo
   if (items.length === 0) {
     // no live levels before the live engine (step 22): an honest static row, nothing scrolls
     return (
-      <div className="flex h-7 shrink-0 items-center gap-2 border-b border-line bg-bg-0 px-4 font-mono text-[11px] text-text-3" aria-label="Key levels" data-tape="empty">
+      <div className="flex h-7 shrink-0 items-center gap-2 border-b border-line bg-bg-0 px-4 font-mono text-[12px] text-text-3" aria-label="Key levels" data-tape="empty">
         <span className="eyebrow text-text-2">KEY LEVELS</span><span>{note}</span>
       </div>
     );
@@ -96,14 +101,14 @@ export function TickerTape({ items, calm, note }: { items: TapeItem[]; calm: boo
   const row = items.map((it, i) => (
     <span key={i} className="flex items-center gap-2">
       <span className="text-text-3">{it.name}</span><span className="text-text-1">{it.px}</span>
-      {it.role && <span className={cn("rounded-xs px-1 text-[10px]", it.role === "floor" ? "bg-pnl-up/10 text-pnl-up" : "bg-pnl-down/10 text-pnl-down")}>{it.role === "floor" ? "F" : "C"}</span>}
+      {it.role && <span className={cn("rounded-xs px-1 text-[11px]", it.role === "floor" ? "bg-pnl-up/10 text-pnl-up" : "bg-pnl-down/10 text-pnl-down")}>{it.role === "floor" ? "F" : "C"}</span>}
       {it.note && <span className="text-text-3">{it.note}</span>}
     </span>
   ));
   return (
     <div className="h-7 shrink-0 border-b border-line bg-bg-0" aria-label="Key levels" data-tape="levels">
       <InfiniteSlider running={!calm} gap={32} duration={60} durationOnHover={240} className="h-full">
-        <div className="flex h-7 items-center gap-8 px-4 font-mono text-[11px] whitespace-nowrap">{row}</div>
+        <div className="flex h-7 items-center gap-8 px-4 font-mono text-[12px] whitespace-nowrap">{row}</div>
       </InfiniteSlider>
     </div>
   );
@@ -198,7 +203,9 @@ export function AppFrame({ active, animated, hideDock, onNavigate, top, children
           every page, Home included, stays exactly centred in the window (owner 2026-11-15); no scroll anchoring
           (owner 2026-11-16): on a page change the browser must never shift the scroll of the page that's leaving */}
       <main id="cf-main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden outline-none [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]"
-        style={{ paddingBottom: dockPad, ["--dock-pad" as string]: `${dockPad}px` }}>
+        // scroll-padding: keyboard focus (and anything scrolled into view) stops above the dock and the date block, never
+        // under them (design pass 2026-11-30, finding 31)
+        style={{ paddingBottom: dockPad, scrollPaddingBottom: dockPad + 8, ["--dock-pad" as string]: `${dockPad}px` }}>
         {children}
       </main>
       {showDock && <Dock active={active} animated={animated} minimized={minimized} onMinimized={onMinimized} onNavigate={onNavigate} />}

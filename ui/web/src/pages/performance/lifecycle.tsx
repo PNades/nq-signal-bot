@@ -40,7 +40,7 @@ export function ChartHeader({ kicker, title, right, hint }: { kicker: string; ti
     <div className="flex h-[64px] items-end gap-4" data-chart-header>
       <div className="min-w-0 flex-1">
         <div className="eyebrow flex min-w-0 items-center gap-1.5"><span className="truncate" data-hint={kicker}>{kicker}</span>{hint && <InfoTip text={hint} />}</div>
-        <div className="mt-1 truncate font-display text-[22px] leading-7 text-text-1">{title}</div>
+        <div className="mt-1 truncate t-h2 text-text-1">{title}</div>
       </div>
       {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
     </div>
@@ -78,7 +78,7 @@ function SwatchIcon({ k }: { k: Swatch }) {
 }
 export function Legend({ items }: { items: Swatch[] }) {
   return (
-    <ul className="flex min-h-11 flex-wrap content-start items-center gap-x-3.5 gap-y-1 font-mono text-[11px] text-text-3 min-[1300px]:min-h-5" data-legend>
+    <ul className="flex min-h-11 flex-wrap content-start items-center gap-x-3.5 gap-y-1 font-mono text-[12px] text-text-3 min-[1300px]:min-h-5" data-legend>
       {items.map((k) => (
         <li key={k} className={cn("flex items-center gap-1.5", LEGEND_HINT[k] && "cursor-help underline decoration-dotted decoration-text-3/50 underline-offset-[3px]")}
           data-hint={LEGEND_HINT[k]} tabIndex={LEGEND_HINT[k] ? 0 : undefined} data-legend-item={k}>
@@ -320,14 +320,14 @@ export function LifecycleChart({ series, markers, bands, extras, xLabel, xTick, 
         {hov !== null && pinned === null && !drag.current && <line x1={x(hov)} x2={x(hov)} y1={P} y2={H - P} stroke="rgba(255,224,194,.35)" strokeDasharray="3 4" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
       </svg>
       {ticks.map((v) => (
-        <span key={v} className="pointer-events-none absolute right-0 -translate-y-1/2 font-mono text-[11px] tabular-nums text-text-3" style={{ top: py(v) }}>{money0(v)}</span>
+        <span key={v} className="pointer-events-none absolute right-0 -translate-y-1/2 font-mono text-[12px] tabular-nums text-text-3" style={{ top: py(v) }}>{money0(v)}</span>
       ))}
       {plotW > 0 && xTicks.map((i) => (
-        <span key={i} className="pointer-events-none absolute bottom-0 -translate-x-1/2 whitespace-nowrap font-mono text-[11px] text-text-3" style={{ left: Math.max(24, Math.min(plotW - 24, px(i))) }}>{xTick(i)}</span>
+        <span key={i} className="pointer-events-none absolute bottom-0 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-text-3" style={{ left: Math.max(24, Math.min(plotW - 24, px(i))) }}>{xTick(i)}</span>
       ))}
       {/* the floor's label at the right edge of the visible days, inside the plot */}
       {plotW > 0 && floorAt !== null && done && (
-        <span className={cn("pointer-events-none absolute z-[5] whitespace-nowrap rounded-xs border border-crit/40 bg-bg-1/90 px-1.5 font-mono text-[10.5px] leading-4 text-crit",
+        <span className={cn("pointer-events-none absolute z-[5] whitespace-nowrap rounded-xs border border-crit/40 bg-bg-1/90 px-1.5 font-mono text-[12px] leading-4 text-crit",
           px(floorAt) > plotW / 2 ? "-translate-x-full" : "")}
           style={{ left: px(floorAt) > plotW / 2 ? Math.min(plotW - 6, px(floorAt)) : Math.max(6, px(floorAt) + 6), top: Math.max(4, Math.min(plotH - 20, py(series.floor[floorAt] as number) + 4)) }} data-floor-label>{floorLabel} {money0(series.floor[floorAt] as number)}</span>
       )}
@@ -359,7 +359,7 @@ export function LifecycleChart({ series, markers, bands, extras, xLabel, xTick, 
           ]} />
         </ClampedTip>
       )}
-      <span className="pointer-events-none absolute left-1 top-1 font-mono text-[10.5px] text-text-3" data-zoom-hint>
+      <span className="pointer-events-none absolute left-1 top-1 font-mono text-[12px] text-text-3" data-zoom-hint>
         {!done ? "click or press a key to skip" : zoomed ? `${xTick(Math.round(v0))} – ${xTick(Math.round(v1))} · drag to pan · double-click to reset` : "scroll to zoom"}</span>
     </div>
   );

@@ -103,6 +103,17 @@ body {
   color: var(--color-text-3);
 }
 :focus-visible { outline: 2px solid var(--color-cream); outline-offset: 2px; }
+/* Design pass 2026-11-30 (owner), base rules every utility can still override:
+   - one cursor rule (finding 34): everything you can press shows the hand, anything disabled the not-allowed sign;
+   - text never leaves one word alone on its last line where the browser can rebalance it (finding 41) */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"], [role="option"], [role="menuitem"], summary,
+  select:not(:disabled), label:has(> input[type="checkbox"]:not(:disabled)), input[type="checkbox"]:not(:disabled) { cursor: pointer; }
+  button:disabled, select:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+  p, li, dd, figcaption { text-wrap: pretty; }
+}
+/* MASTER §4.2 --t-h2: every section title (finding 29: they came in six sizes) */
+@utility t-h2 { font-family: var(--font-display); font-size: 26px; line-height: 30px; font-weight: 400; }
 /* text and number fields (owner 2026-11-18): no outline, for the mouse or the keyboard; the field's own border turns
    cream instead (full cream: 7.1:1 against the unfocused border, 13:1 against the field), the only focus indicator.
    Buttons, switches, tabs, sliders and checkboxes keep the keyboard-only ring above. Unlayered, so it beats it. */
@@ -163,10 +174,10 @@ button { transition: color var(--d-fast) var(--ease-standard), background-color 
 .hwf-top {
   position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr));
   gap: 24px; padding: clamp(22px, 3.4vw, 40px) clamp(20px, 3.4vw, 44px) 0;
-  font-family: var(--hwf-mono); font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; line-height: 1.75;
+  font-family: var(--hwf-mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; line-height: 1.75;
 }
 .hwf-brand strong { display: block; font-weight: 500; }
-.hwf-brand span { opacity: .45; }
+.hwf-brand span { opacity: .55; } /* the details line: 4.9:1 (was .45, 3.8:1; design pass 2026-11-30, finding 36) */
 .hwf-brand:only-child { grid-column: 1 / -1; } /* CreamFlow: no link columns, the details use the full width */
 .hwf-col h3 { margin: 0; font: inherit; opacity: .4; font-weight: 500; }
 .hwf-col ul { list-style: none; margin: 0; padding: 0; }
@@ -182,7 +193,7 @@ button { transition: color var(--d-fast) var(--ease-standard), background-color 
   position: relative; z-index: 1; display: flex; justify-content: flex-end; align-items: center; gap: 16px;
   margin: clamp(18px, 2.6vw, 30px) clamp(20px, 3.4vw, 44px) 0; padding-top: 12px;
   border-top: 0.5px solid color-mix(in srgb, var(--hwf-ink) 16%, transparent);
-  font-family: var(--hwf-mono); font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase;
+  font-family: var(--hwf-mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase;
 }
 .hwf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 720px) {

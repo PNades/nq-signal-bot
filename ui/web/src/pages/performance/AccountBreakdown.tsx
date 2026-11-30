@@ -10,6 +10,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil } from "lucide-react";
 import { money, money0, pnlClass } from "@/lib/format";
+import { TH } from "@/lib/table";
 import { cn } from "@/lib/utils";
 import type { Breakdown, BreakdownRow } from "./types";
 
@@ -38,12 +39,12 @@ export function AccountBreakdown({ data, focus, onPick, onEdit, editable }: {
     return [...data.rows].sort((a, b) => { const x = v(a), y = v(b); return (x < y ? -1 : x > y ? 1 : 0) * (sort.asc ? 1 : -1); });
   }, [data.rows, sort]);
   const t = data.totals;
-  const th = "border-b border-line-strong px-3 py-2 font-medium text-text-2 whitespace-nowrap";
+  const th = cn(TH, "border-b border-line-strong");
   return (
     <div className="mt-3 overflow-hidden rounded-md border border-line-strong/70 bg-bg-2" data-breakdown>
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-strong/50 px-4 py-2.5">
         <span className="eyebrow">Every account · {t.accounts} account{t.accounts === 1 ? "" : "s"}{t.archived ? ` · ${t.archived} archived` : ""}</span>
-        <span className="font-mono text-[11px] text-text-3">click a row to focus that account · Edit opens it in the editor</span>
+        <span className="font-mono text-[12px] text-text-3">click a row to focus that account · Edit opens it in the editor</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[12.5px]">
@@ -72,8 +73,8 @@ export function AccountBreakdown({ data, focus, onPick, onEdit, editable }: {
                 <td className="whitespace-nowrap px-3 py-2 font-sans">{r.plan ?? "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2 font-sans text-text-2">{r.stage ?? "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2">
-                  <span className={cn("inline-flex h-5 items-center rounded-xs border px-1.5 text-[10px] uppercase", TONE[r.status] ?? TONE.closed)}>{r.status}</span>
-                  {r.archived && <span className="ml-1.5 text-[10px] uppercase text-text-3">archived</span>}
+                  <span className={cn("inline-flex h-5 items-center rounded-xs border px-1.5 text-[11px] uppercase", TONE[r.status] ?? TONE.closed)}>{r.status}</span>
+                  {r.archived && <span className="ml-1.5 text-[11px] uppercase text-text-3">archived</span>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-text-2">{day(r.start)}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-text-2">{r.end ? day(r.end) : <span className="text-ok">ongoing</span>}</td>
@@ -88,7 +89,7 @@ export function AccountBreakdown({ data, focus, onPick, onEdit, editable }: {
                       className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-transparent px-2 font-sans text-[12px] text-text-2 transition-colors hover:border-line-strong hover:bg-white/[.04] hover:text-text-1 focus-visible:border-line-strong focus-visible:text-text-1">
                       <Pencil className="size-3.5" aria-hidden="true" />Edit</button>
                   ) : (
-                    <span className="inline-flex h-7 items-center px-2 font-sans text-[11.5px] text-text-3" data-hint="Synthetic account: not in your accounts file, so there is nothing to edit" data-breakdown-noedit={r.account}>synthetic</span>
+                    <span className="inline-flex h-7 items-center px-2 font-sans text-[12px] text-text-3" data-hint="Synthetic account: not in your accounts file, so there is nothing to edit" data-breakdown-noedit={r.account}>synthetic</span>
                   )}
                 </td>
               </tr>

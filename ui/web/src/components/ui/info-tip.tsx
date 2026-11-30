@@ -20,7 +20,7 @@ export function InfoTip({ text, className, iconClassName }: { text: string; clas
   const animated = useAnimated();
   const id = useId();
   const [mode, setMode] = useState<Mode | null>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; ox: number; oy: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const timer = useRef(0);
@@ -57,8 +57,10 @@ export function InfoTip({ text, className, iconClassName }: { text: string; clas
     if (!b || !el) return;
     const r = b.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
     const below = r.bottom + GAP + h <= window.innerHeight - EDGE;
-    setPos({ left: Math.max(EDGE, Math.min(window.innerWidth - w - EDGE, r.left + r.width / 2 - w / 2)),
-      top: below ? r.bottom + GAP : Math.max(EDGE, r.top - GAP - h) });
+    const left = Math.max(EDGE, Math.min(window.innerWidth - w - EDGE, r.left + r.width / 2 - w / 2));
+    // it grows from the icon: the transform origin is the icon's centre on the box's near edge (design pass
+    // 2026-11-30, finding 38: it scaled from its own centre)
+    setPos({ left, top: below ? r.bottom + GAP : Math.max(EDGE, r.top - GAP - h), ox: r.left + r.width / 2 - left, oy: below ? 0 : 1 });
   }, []);
   useLayoutEffect(() => { if (mode) place(); else setPos(null); }, [mode, place]);
   useEffect(() => {
@@ -87,7 +89,7 @@ export function InfoTip({ text, className, iconClassName }: { text: string; clas
             <motion.div ref={box} id={id} role="tooltip" data-info-box data-pinned={mode === "pinned" ? "" : undefined}
               onPointerEnter={cancelClose} onPointerLeave={() => { if (modeRef.current === "hover") closeSoon(); }}
               className="fixed z-[70] max-w-[320px] rounded-lg border border-line-strong bg-bg-3 px-3 py-2 text-[12px] leading-[18px] text-text-1 shadow-[0_8px_24px_rgba(0,0,0,.5)]"
-              style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, visibility: pos ? "visible" : "hidden" }}
+              style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, visibility: pos ? "visible" : "hidden", originX: pos ? `${pos.ox}px` : 0.5, originY: pos?.oy ?? 0 }}
               initial={animated ? { opacity: 0, scale: 0.97 } : { opacity: 1 }} animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, transition: { duration: animated ? 0.08 : 0 } }} transition={{ duration: animated ? 0.12 : 0 }}>
               {text}

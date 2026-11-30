@@ -29,7 +29,7 @@ function fitOnResize(el: HTMLElement, chart: IChartApi) {
 function baseChart(el: HTMLElement): IChartApi {
   return createChart(el, {
     autoSize: true,
-    layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--color-text-3"), fontFamily: "Geist Mono Variable, monospace", fontSize: 11, attributionLogo: true },
+    layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--color-text-3"), fontFamily: "Geist Mono Variable, monospace", fontSize: 12, attributionLogo: true },
     grid: { vertLines: { visible: false }, horzLines: { color: css("--color-line-chart") } },
     // entireTextOnly: a price label that wouldn't fit whole at the top or bottom edge is left out ("−$4,000.00" was cut in
     // half by the time axis; design pass 2026-11-30). The time axis needs nothing: with scrolling and scaling off, the
@@ -143,7 +143,7 @@ export function EquityChart({ points, starts, unit, animated, perTrade = false, 
   }, [points, starts, unit, animated, perTrade]);
   return (
     <div className="relative h-full w-full">
-      <div className="absolute left-3 top-2 z-10 flex flex-wrap items-center gap-3 font-mono text-[11px] text-text-3">
+      <div className="absolute left-3 top-2 z-10 flex flex-wrap items-center gap-3 font-mono text-[12px] text-text-3">
         {[...new Set(points.map((p) => p.phase))].map((ph) => (
           <span key={ph} className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: `var(${PHASE_COLOR[ph] ?? "--color-cream"})` }} />
             {ph === "development" ? "Development · months 1–6 (backtest)" : ph[0].toUpperCase() + ph.slice(1)}</span>
@@ -162,14 +162,14 @@ export function RuleHeader({ title, sub, rule, run, extra }: { title: string; su
     <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1" data-rule-header={title}>
       <span className="font-mono text-[13px] text-text-1">{title}</span>
       {sub && <span className="text-[12px] text-text-2">{sub}</span>}
-      <span className="font-mono text-[11px] text-text-3">{rule}</span>
+      <span className="font-mono text-[12px] text-text-3">{rule}</span>
       {run && run.locked_at !== null && (
-        <span className="rounded-full border border-info/40 bg-info/10 px-2 py-0.5 font-mono text-[10.5px] text-info" data-hint="From then on the floor stays put, so the room to it grows with the balance">
+        <span className="rounded-full border border-info/40 bg-info/10 px-2 py-0.5 font-mono text-[12px] text-info" data-hint="From then on the floor stays put, so the room to it grows with the balance">
           floor locked {fmtDate(run.dates[run.locked_at])} at {money(run.floor[run.locked_at], false)}</span>
       )}
-      {run && run.breach_at !== null && <span className="rounded-full border border-crit/50 bg-crit/10 px-2 py-0.5 font-mono text-[10.5px] text-crit">floor reached {fmtDate(run.dates[run.breach_at])}</span>}
+      {run && run.breach_at !== null && <span className="rounded-full border border-crit/50 bg-crit/10 px-2 py-0.5 font-mono text-[12px] text-crit">floor reached {fmtDate(run.dates[run.breach_at])}</span>}
       {run && run.closest_at !== null && run.breach_at === null && (
-        <span className="font-mono text-[11px] text-text-2" data-closest>closest approach {money(run.room[run.closest_at], false)} from the floor, {fmtDate(run.dates[run.closest_at])}</span>
+        <span className="font-mono text-[12px] text-text-2" data-closest>closest approach {money(run.room[run.closest_at], false)} from the floor, {fmtDate(run.dates[run.closest_at])}</span>
       )}
       {extra}
     </div>
@@ -302,7 +302,7 @@ export function MonteCarloFan({ fan, header, animated, start = "start", target =
   return (
     <div className="flex h-full flex-col" data-montecarlo data-drawn={done ? "1" : "0"}>
       {header}
-      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-text-3">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[12px] text-text-3">
         <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-xs bg-gold/15" />5–95%</span>
         <span className="flex items-center gap-1.5"><span className="h-2 w-4 rounded-xs bg-gold/30" />25–75%</span>
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-cream" />median</span>
@@ -332,17 +332,17 @@ export function MonteCarloFan({ fan, header, animated, start = "start", target =
           <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="#2a2a2a" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         </svg>
         {ticks.map((v) => (
-          <span key={v} className="absolute right-0 -translate-y-1/2 font-mono text-[11px] tabular-nums text-text-3" style={{ top: `calc((100% - 20px) * ${y(v) / H})` }}>{money(v, true)}</span>
+          <span key={v} className="absolute right-0 -translate-y-1/2 font-mono text-[12px] tabular-nums text-text-3" style={{ top: `calc((100% - 20px) * ${y(v) / H})` }}>{money(v, true)}</span>
         ))}
         {ticksX.map((m) => (
-          <span key={m.i} className="absolute bottom-0 -translate-x-1/2 font-mono text-[11px] text-text-3" style={{ left: `calc((100% - 86px) * ${x(m.i) / W})` }}>{m.label}</span>
+          <span key={m.i} className="absolute bottom-0 -translate-x-1/2 font-mono text-[12px] text-text-3" style={{ left: `calc((100% - 86px) * ${x(m.i) / W})` }}>{m.label}</span>
         ))}
         {/* the backtest-order path's pass: a marker on it (HTML, so the stretched SVG never stretches it) */}
         {passDay !== null && passDay < fan.base.length && done && (
           <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" data-pass-marker
             style={{ left: `calc((100% - 86px) * ${x(passDay) / W})`, top: `calc((100% - 20px) * ${y(fan.base[passDay]) / H})` }}>
             <span className="block size-2.5 rounded-full border border-bg-0 bg-ok shadow-[0_0_0_3px_rgba(111,207,151,.25)]" />
-            <span className="absolute left-3 top-[-6px] whitespace-nowrap font-mono text-[10.5px] text-ok">passed</span>
+            <span className="absolute left-3 top-[-6px] whitespace-nowrap font-mono text-[12px] text-ok">passed</span>
           </span>
         )}
       </div>
@@ -368,7 +368,7 @@ export function LiveVsExpected({ live, band, empty }: { live: number[]; band: Ba
     <div className="flex h-full flex-col" data-live-vs-expected>
       <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span className="text-[13px] text-text-1">{live.length - 1} live / demo trades against the backtest</span>
-        <span className="font-mono text-[11px] text-text-3">band: 1,000 draws of whole development days to the same trade count</span>
+        <span className="font-mono text-[12px] text-text-3">band: 1,000 draws of whole development days to the same trade count</span>
         <span className={`ml-auto font-mono text-[12px] ${inside ? "text-ok" : "text-warn"}`}>{rr(last)} · {inside ? "inside" : "outside"} the 5–95% band</span>
       </div>
       <div className="relative min-h-0 flex-1 pb-5 pr-[70px]">
@@ -379,10 +379,10 @@ export function LiveVsExpected({ live, band, empty }: { live: number[]; band: Ba
           <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="#2a2a2a" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         </svg>
         {ticks.map((v) => (
-          <span key={v} className="absolute right-0 -translate-y-1/2 font-mono text-[11px] tabular-nums text-text-3" style={{ top: `calc((100% - 20px) * ${y(v) / H})` }}>{rr(v)}</span>
+          <span key={v} className="absolute right-0 -translate-y-1/2 font-mono text-[12px] tabular-nums text-text-3" style={{ top: `calc((100% - 20px) * ${y(v) / H})` }}>{rr(v)}</span>
         ))}
-        <span className="absolute bottom-0 left-0 font-mono text-[11px] text-text-3">trade 0</span>
-        <span className="absolute bottom-0 right-[70px] font-mono text-[11px] text-text-3">trade {live.length - 1}</span>
+        <span className="absolute bottom-0 left-0 font-mono text-[12px] text-text-3">trade 0</span>
+        <span className="absolute bottom-0 right-[70px] font-mono text-[12px] text-text-3">trade {live.length - 1}</span>
       </div>
     </div>
   );

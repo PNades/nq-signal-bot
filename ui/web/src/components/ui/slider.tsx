@@ -40,12 +40,12 @@ export function MarksSlider({ value, onChange, min, max, step, cap, marks = 5, f
             return (
               <React.Fragment key={i}>
                 <span className="absolute top-1/2 h-2 w-px -translate-x-1/2 -translate-y-1/2 bg-line-strong" style={{ left: `${r * 100}%` }} />
-                <span className="absolute top-full mt-2 -translate-x-1/2 font-mono text-[11px] text-text-3" style={{ left: `${r * 100}%` }}>{format(min + r * (max - min))}</span>
+                <span className="absolute top-full mt-2 -translate-x-1/2 font-mono text-[12px] text-text-3" style={{ left: `${r * 100}%` }}>{format(min + r * (max - min))}</span>
               </React.Fragment>
             );
           })}
           {capPct !== null && (
-            <span className="absolute -top-5 -translate-x-1/2 whitespace-nowrap font-mono text-[10.5px] text-warn" style={{ left: `${capPct}%` }}>cap {format(cap!)}</span>
+            <span className="absolute -top-5 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-warn" style={{ left: `${capPct}%` }}>cap {format(cap!)}</span>
           )}
         </div>
         <motion.button type="button" role="slider" aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={hi} aria-valuetext={format(value)}

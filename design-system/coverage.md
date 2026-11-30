@@ -131,7 +131,7 @@
 - live | open position panel with stop and target (2026-11-15) | searched ("trading position card stop target"): 45534 ticker-card, 45580 market-card and 27122 swap-ticket don't fit; 27124 trade-journal-table (https://21st.dev/@ssychui/components/trade-journal-table) as the open-position row reference → our own card
 - live | last-alerts list (2026-11-15) | candidates: Activity Feed 29394 (https://21st.dev/@felipemenezes098/components/item-19), Audit Log With Icon Tiles 28483, Notifications 27135 (section 2)
 - live | level ladder: role chip, state, since-cross facts, P(held) (2026-11-15) | searched ("order book ladder price levels list"): only depth charts and pricing lists (29968, 28540) → our own table rows with the status-badge chips (25395)
-- live | action row: PAUSE / RESUME, KILL / FLATTEN, Resolve, Confirm state, Payout taken, New evaluation (2026-11-15) | the base buttons and FLAT ALL rows, the confirm dialogs row (702, 13191), Burst 33152 on Payout taken
+- live | action row: PAUSE / RESUME, KILL / FLAT ALL, Resolve, Confirm state, Payout taken, New evaluation (2026-11-15) | the base buttons and FLAT ALL rows, the confirm dialogs row (702, 13191), Burst 33152 on Payout taken
 - live | balance and floor entry (2026-11-15) | the number-field row (coss number-field) inside the confirm-dialog pattern (1144)
 - live | inferred-value labels and account danger states (2026-11-15) | the status badges (25395) and alert banners rows
 - review | "at this point" facts side panel (2026-11-15) | our own definition list on the card surface; no candidate needed

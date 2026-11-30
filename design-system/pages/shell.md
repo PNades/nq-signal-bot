@@ -53,7 +53,7 @@
   panel opens below the banner stack, never over a banner.
 - **Date block (owner 2026-11-15):** the serif day number with "NOV 2026 / SUN · EASTERN", New York's date, fixed in the
   bottom-left corner on every page (Home too) on a dark chip like the dock; pages keep at least 76 px bottom room;
-  hidden below 900 px (the top bar's clock stays). Home's scene (stage 2) keeps that corner clear.
+  hidden below 1,100 px (the top bar's clock stays; 900 px until owner 2026-11-30: at 1,024 it covered Review's "At this point"). Home's scene (stage 2) keeps that corner clear.
 - **Page header:** eyebrow, two-line title (second line cream italic), one-line subtitle; then KPI row, tabs, body.
 
 ## z-index scale

@@ -229,7 +229,8 @@ export function HomeScene({ calm, onOpenPage, blocked }: {
   const win = nextWindow(now, data?.windows);
   const risks = data?.risk_per_trade_usd ?? [];
   const nodes: NodeDef[] = useMemo(() => [
-    { key: "1", id: "live", name: "Live", icon: Activity, x: 0.5, y: 0.08, slot: "top", label: "Engine", value: "—", note: "Live arrives at step 21", disabled: true },
+    // no key until Live exists (design pass 2026-11-30, finding 40): "1" opens Home everywhere else; Live takes 2 at step 21
+    { key: "", id: "live", name: "Live", icon: Activity, x: 0.5, y: 0.08, slot: "top", label: "Engine", value: "—", note: "Live arrives at step 21", disabled: true },
     { key: "2", id: "gameplan", name: "Gameplan", icon: Map, x: 0.13, y: 0.19, slot: "top-left", label: "Next setup window", value: win.value, note: win.note },
     { key: "3", id: "accounts", name: "Accounts", icon: Wallet, x: 0.13, y: 0.74, slot: "bottom-left", label: "Closest drawdown margin",
       value: data?.closest_drawdown_margin_usd != null ? money0(data.closest_drawdown_margin_usd) : "—",
@@ -437,7 +438,7 @@ export function HomeScene({ calm, onOpenPage, blocked }: {
             <motion.button key={skip ? "done" : "in"}
               onFocus={() => setHover(n.id)} onBlur={() => setHover(null)}
               onClick={() => open(n)}
-              aria-label={`${n.name} (key ${n.key})${n.disabled ? ", not available yet" : ""}`}
+              aria-label={`${n.name}${n.key ? ` (key ${n.key})` : ""}${n.disabled ? ", not available yet" : ""}`}
               initial={instant && here ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.85 }}
               animate={here ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.85 }}
               transition={{ duration: instant ? 0 : ret ? RET_NODE_S : NODE_IN_S, ease: [0, 0, 0.2, 1] }}
@@ -456,7 +457,7 @@ export function HomeScene({ calm, onOpenPage, blocked }: {
                   <Icon className="size-4" strokeWidth={1.5} aria-hidden="true" />
                 </span>
                 <span className={cn("text-[14px] font-medium", !calm && LABEL_T, lit ? "text-cream" : "text-text-1")}>{n.name}</span>
-                <kbd className={cn("ml-1 rounded-xs border px-1.5 font-mono text-[10px]", !calm && LABEL_T, lit ? "border-gold/50 text-gold" : "border-line-strong text-text-3")}>{n.key}</kbd>
+                {n.key && <kbd className={cn("ml-1 rounded-xs border px-1.5 font-mono text-[11px]", !calm && LABEL_T, lit ? "border-gold/50 text-gold" : "border-line-strong text-text-3")}>{n.key}</kbd>}
               </span>
             </motion.button>
             <AnimatePresence>
@@ -502,7 +503,7 @@ export function HomeScene({ calm, onOpenPage, blocked }: {
             </motion.div>
           )}
         </AnimatePresence>
-        <div className="font-mono text-[11px] text-text-3">
+        <div className="font-mono text-[12px] text-text-3">
           {play && phase !== "idle" ? "click or press any key to skip" : "1–6 open a page · Ctrl K search"}
         </div>
       </div>

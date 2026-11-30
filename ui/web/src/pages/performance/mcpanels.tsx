@@ -53,7 +53,7 @@ function Ring({ parts, center, sub, animated, size = 124 }: { parts: Part[]; cen
       </svg>
       <div className="absolute inset-0 grid place-content-center text-center">
         <div className="font-num text-[19px] font-medium leading-none tabular-nums text-text-1" data-ring-value>{center}</div>
-        <div className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.05em] text-text-3">{sub}</div>
+        <div className="mt-1.5 font-mono text-[11px] uppercase tracking-[0.05em] text-text-3">{sub}</div>
       </div>
     </div>
   );
@@ -73,7 +73,7 @@ function Partition({ parts, animated }: { parts: Part[]; animated: boolean }) {
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
         {parts.map((x) => (
-          <div key={x.label} className="flex items-center gap-1.5 font-mono text-[11.5px]">
+          <div key={x.label} className="flex items-center gap-1.5 font-mono text-[12px]">
             <span className="size-2 rounded-full" style={{ background: x.color }} />
             <span className="text-text-3">{x.label}</span><span className="text-text-1">{p(x.v)}</span>
           </div>
@@ -102,7 +102,7 @@ function Position({ floor, goal, goalLabel, balance, animated }: { floor: number
   return (
     <div data-position>
       <div className="relative h-6">
-        <motion.div className="absolute bottom-0 -translate-x-1/2 whitespace-nowrap font-mono text-[11.5px] text-text-1"
+        <motion.div className="absolute bottom-0 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-text-1"
           initial={animated ? { left: "0%" } : false} animate={{ left: `${Math.min(88, Math.max(12, f * 100))}%` }} transition={{ duration: animated ? 0.9 : 0, ease: EASE }}>
           today <span className="text-cream">{money0(balance)}</span></motion.div>
       </div>
@@ -112,7 +112,7 @@ function Position({ floor, goal, goalLabel, balance, animated }: { floor: number
         <motion.div className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg-2 bg-cream shadow-[0_0_0_3px_rgba(255,224,194,.18)]"
           initial={animated ? { left: "0%" } : false} animate={{ left: `${f * 100}%` }} transition={{ duration: animated ? 0.9 : 0, ease: EASE }} />
       </div>
-      <div className="mt-2 flex items-start justify-between gap-3 font-mono text-[11.5px]">
+      <div className="mt-2 flex items-start justify-between gap-3 font-mono text-[12px]">
         <div><div className="text-text-3">floor</div><div className="text-crit">{money0(floor)}</div></div>
         <div className="text-center text-text-3"><div>{money0(balance - floor)} of room</div><div>{money0(Math.max(0, goal - balance))} to go</div></div>
         <div className="text-right"><div className="text-text-3">{goalLabel}</div><div className="text-ok">{money0(goal)}</div></div>
@@ -130,7 +130,7 @@ function Pips({ days, min }: { days: number; min: number }) {
         <span key={i} className={cn("relative h-3.5 w-2.5 rounded-[2px]", i < days ? "bg-gold" : "border border-line-strong bg-transparent",
           min && i === min - 1 ? "after:absolute after:-right-[4px] after:-top-1 after:h-[22px] after:w-px after:bg-ok" : "")} />
       ))}
-      {Math.max(days, min) > 20 && <span className="ml-1 font-mono text-[10.5px] text-text-3">+{Math.max(days, min) - 20}</span>}
+      {Math.max(days, min) > 20 && <span className="ml-1 font-mono text-[11px] text-text-3">+{Math.max(days, min) - 20}</span>}
     </div>
   );
 }
@@ -161,7 +161,7 @@ function Stat({ label, value, r, max, fmt, caption, hint, tone = "gold", cls, vi
           {visual ?? (r ? <RangeBar r={r} max={max ?? Math.max(1, (r.hi ?? 0) * 1.1)} min={Math.min(0, r.lo ?? 0)} tone={tone} /> : <div className="h-2" />)}
         </div>
       </div>
-      <div className="mt-2 truncate font-mono text-[11px] text-text-3" data-stat-foot>{r ? rangeText(r, fmt) : caption ?? " "}</div>
+      <div className="mt-2 truncate font-mono text-[12px] text-text-3" data-stat-foot>{r ? rangeText(r, fmt) : caption ?? " "}</div>
     </Card>
   );
 }
@@ -180,10 +180,10 @@ function Layout({ variant, head, main, stats, animated, ...rest }: {
             <div className={LABEL}>{head.label}</div>
             <div className="mt-2 flex items-baseline gap-3">
               <span className="font-num text-[34px] font-medium leading-none tabular-nums text-text-1" data-ring-value>{head.center}</span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-3">{head.sub}</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-3">{head.sub}</span>
             </div>
             <div className="mt-4"><Partition parts={head.parts} animated={animated} /></div>
-            {head.side && <div className="mt-2 font-mono text-[11px] text-text-3">{head.side}</div>}
+            {head.side && <div className="mt-2 font-mono text-[12px] text-text-3">{head.side}</div>}
           </div>
           <div className="min-w-0 border-line-strong/50 min-[900px]:border-l min-[900px]:pl-8">{main}</div>
         </Card>
@@ -197,7 +197,7 @@ function Layout({ variant, head, main, stats, animated, ...rest }: {
         <Card animated={animated} className="flex items-center gap-5" data-hint={head.hint} data-head-card="">
           <div className="flex min-w-0 flex-1 flex-col self-stretch">
             <div className={LABEL}>{head.label}</div>
-            <div className="mt-4 flex flex-col gap-2.5" data-head-body><Legend parts={head.parts} />{head.side && <div className="font-mono text-[11px] text-text-3" data-head-side>{head.side}</div>}</div>
+            <div className="mt-4 flex flex-col gap-2.5" data-head-body><Legend parts={head.parts} />{head.side && <div className="font-mono text-[12px] text-text-3" data-head-side>{head.side}</div>}</div>
           </div>
           <Ring parts={head.parts} center={head.center} sub={head.sub} animated={animated} />
         </Card>
@@ -267,7 +267,7 @@ export function PlanPanels({ n, luck, horizon, variant, animated, feesChip }: { 
         {cash?.median != null ? money0(cash.median) : "—"}</div>
       <div className="mt-3">
         <RangeBar r={cash ?? { median: null, lo: null, hi: null }} max={Math.max(1, (cash?.hi ?? 0) * 1.05)} min={Math.min(0, cash?.lo ?? 0)} tone="ok" />
-        <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 font-mono text-[11px] text-text-3">
+        <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 font-mono text-[12px] text-text-3">
           <span>{rangeText(cash, money0)}</span>{(luck?.net_cash ?? luck?.payouts_share) && <span>order luck {money0((luck?.net_cash ?? luck?.payouts_share)?.median ?? 0)}</span>}
         </div>
       </div>

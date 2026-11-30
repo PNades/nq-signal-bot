@@ -54,7 +54,7 @@ function RoomBar({ a }: { a: AccountBrief }) {
         role="meter" aria-label="Room to the floor" aria-valuemin={0} aria-valuemax={dd ?? 0} aria-valuenow={room ?? undefined} aria-valuetext={room == null ? "not known yet" : money0(room)}>
         {share != null && <div className={cn("h-full rounded-full", tone)} style={{ width: `${share * 100}%` }} />}
       </div>
-      <span className={cn("w-[104px] shrink-0 text-right font-mono text-[11.5px]", share == null ? "text-text-3" : share < 0.25 ? "text-crit" : share < 0.5 ? "text-warn" : "text-text-1")}>
+      <span className={cn("w-[104px] shrink-0 text-right font-mono text-[12px]", share == null ? "text-text-3" : share < 0.25 ? "text-crit" : share < 0.5 ? "text-warn" : "text-text-1")}>
         {room == null ? "—" : money0(room)} <span className="text-text-3">to floor</span>
       </span>
     </div>
@@ -73,13 +73,13 @@ function Row({ a, focused, active, onPick, onHover, id }: { a: AccountBrief; foc
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate font-mono text-[14px] text-text-1">{a.name}</span>
-          <span className="shrink-0 rounded-xs border border-line-strong px-1.5 font-mono text-[10px] leading-4 text-text-2">{a.kind}</span>
-          <span className="shrink-0 rounded-xs border border-gold/40 px-1.5 font-mono text-[10px] leading-4 tracking-[0.06em] text-gold">{stage(a)}</span>
-          {a.demo && <span className="shrink-0 rounded-xs border border-line-strong px-1.5 font-mono text-[10px] leading-4 text-text-2">DEMO</span>}
+          <span className="shrink-0 rounded-xs border border-line-strong px-1.5 font-mono text-[12px] leading-4 text-text-2">{a.kind}</span>
+          <span className="shrink-0 rounded-xs border border-gold/40 px-1.5 font-mono text-[11px] leading-4 tracking-[0.06em] text-gold">{stage(a)}</span>
+          {a.demo && <span className="shrink-0 rounded-xs border border-line-strong px-1.5 font-mono text-[11px] leading-4 text-text-2">DEMO</span>}
           <span className="ml-auto shrink-0"><Status a={a} /></span>
         </div>
         <RoomBar a={a} />
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 whitespace-nowrap font-mono text-[11.5px] text-text-3">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 whitespace-nowrap font-mono text-[12px] text-text-3">
           <span>today <span className={cn(pnl == null ? "" : pnl > 0 ? "text-pnl-up" : pnl < 0 ? "text-pnl-down" : "text-text-2")}>{pnl == null ? "—" : `${pnl > 0 ? "▲ " : pnl < 0 ? "▼ " : ""}${money(pnl)}`}</span></span>
           <span className="truncate" data-hint={a.target.kind === "payout" ? "Progress to the next payout" : "Progress to the profit target"}>
             {a.target.kind === "payout" ? "payout " : "target "}
@@ -105,14 +105,14 @@ function AllRow({ accounts, summary, focused, active, onPick, onHover }: {
   return (
     <div id="sw-all" role="option" aria-selected={focused} onClick={onPick} onMouseMove={onHover} data-switcher-row="all" data-lit={active ? "1" : undefined}
       className={cn("grid cursor-pointer grid-cols-[32px_1fr_16px] gap-3 rounded-sm px-3 py-2.5", active ? "bg-cream/[0.08]" : "")} style={{ minHeight: ROW_H - 4 }}>
-      <span className="mt-0.5 grid size-8 place-items-center rounded-full bg-gold/15 font-mono text-[10px] text-gold" aria-hidden="true">ALL</span>
+      <span className="mt-0.5 grid size-8 place-items-center rounded-full bg-gold/15 font-mono text-[11px] text-gold" aria-hidden="true">ALL</span>
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate font-mono text-[14px] text-text-1">All accounts</span>
           <span className="ml-auto shrink-0 text-[12px] text-text-2" data-all-counts>{nActive} active · {nArchived} archived</span>
         </div>
-        <p className="m-0 font-mono text-[11.5px] leading-[1.45] text-text-3">every account's trades together, archived ones included</p>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 whitespace-nowrap font-mono text-[11.5px] text-text-3">
+        <p className="m-0 font-mono text-[12px] leading-[1.45] text-text-3">every account's trades together, archived ones included</p>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 whitespace-nowrap font-mono text-[12px] text-text-3">
           <span>today <span className={cn(pnl == null ? "" : pnl > 0 ? "text-pnl-up" : pnl < 0 ? "text-pnl-down" : "text-text-2")}>{pnl == null ? "—" : `${pnl > 0 ? "▲ " : pnl < 0 ? "▼ " : ""}${money(pnl)}`}</span></span>
           <span />
           <span data-hint="Payouts to you minus every fee paid, across every account ever">net cash <span className={cn(cash == null ? "" : cash > 0 ? "text-pnl-up" : cash < 0 ? "text-pnl-down" : "text-text-2")} data-all-cash>{cash == null ? "—" : money(cash)}</span> <span className="text-text-3">all time</span></span>
@@ -222,15 +222,15 @@ export function AccountSwitcher({ accounts, summary = null, focus, onFocus, onMa
         className={cn("flex h-8 shrink-0 items-center gap-2 rounded-sm border bg-bg-2 px-2.5 text-[13px] text-text-1 hover:border-text-3 min-[1180px]:ml-2", open ? "border-text-3" : "border-line-strong")}>
         {allFocus ? (
           <>
-            <span className="grid size-5 place-items-center rounded-full bg-gold/15 font-mono text-[9px] text-gold">ALL</span>
+            <span className="grid size-5 place-items-center rounded-full bg-gold/15 font-mono text-[11px] text-gold">ALL</span>
             <span className="font-mono">All accounts</span>
             <span className="font-mono text-[11px] text-text-3">{live.length}</span>
           </>
         ) : current ? (
           <>
-            <span className="grid size-5 place-items-center rounded-full bg-gold/15 font-mono text-[10px] text-gold">{current.name.slice(0, 2).toUpperCase()}</span>
+            <span className="grid size-5 place-items-center rounded-full bg-gold/15 font-mono text-[11px] text-gold">{current.name.slice(0, 2).toUpperCase()}</span>
             <span className="font-mono">{current.name}</span>
-            <span className="rounded-xs border border-gold/40 px-1 font-mono text-[10px] leading-4 tracking-[0.06em] text-gold">{current.draft ? "DRAFT" : stage(current)}</span>
+            <span className="rounded-xs border border-gold/40 px-1 font-mono text-[11px] leading-4 tracking-[0.06em] text-gold">{current.draft ? "DRAFT" : stage(current)}</span>
             {live.length > 1 && <span className="font-mono text-[11px] text-text-3">+{live.length - (current && !current.archived ? 1 : 0)}</span>}
           </>
         ) : (<><Wallet className="size-4 text-text-2" aria-hidden="true" /><span className="text-text-2">No accounts yet</span></>)}
@@ -247,7 +247,7 @@ export function AccountSwitcher({ accounts, summary = null, focus, onFocus, onMa
               style={{ top: pos.top, left: pos.left }}>
               <div className="flex items-center justify-between border-b border-line-strong px-4 py-2.5">
                 <span className="text-[13px] font-semibold">Accounts <span className="font-mono text-[12px] font-normal text-text-3">{live.length}{done.length ? ` · ${done.length} archived` : ""}</span></span>
-                <span className="font-mono text-[11px] text-text-3">↑↓ move · Enter focus · Esc close</span>
+                <span className="font-mono text-[12px] text-text-3">↑↓ move · Enter focus · Esc close</span>
               </div>
               {searching && (
                 <label className="flex items-center gap-2 border-b border-line-strong px-4 py-2 focus-within:border-cream" data-switcher-search>
@@ -278,7 +278,7 @@ export function AccountSwitcher({ accounts, summary = null, focus, onFocus, onMa
                     );
                   })}
                   {shownDone.length > 0 && (
-                    <div role="presentation" className="flex items-end px-3 pb-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-text-3" style={{ height: HEADING_H }} data-switcher-heading>
+                    <div role="presentation" className="flex items-end px-3 pb-1 font-mono text-[11px] uppercase tracking-[0.12em] text-text-3" style={{ height: HEADING_H }} data-switcher-heading>
                       Archived <span className="ml-1.5 normal-case tracking-normal">{shownDone.length}</span>
                     </div>
                   )}
@@ -292,7 +292,7 @@ export function AccountSwitcher({ accounts, summary = null, focus, onFocus, onMa
                   })}
                 </div>
               )}
-              <p className="m-0 flex items-start gap-1.5 border-t border-line-strong px-4 py-2 text-[11.5px] leading-4 text-text-3">
+              <p className="m-0 flex items-start gap-1.5 border-t border-line-strong px-4 py-2 text-[12px] leading-4 text-text-3">
                 <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
                 Picking an account sets the panel's focus: pages that filter by account follow it. It never changes which accounts trade.
               </p>

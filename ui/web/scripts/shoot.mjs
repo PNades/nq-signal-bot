@@ -95,7 +95,7 @@ const S = {
     }
     // the no-JavaScript emergency page, and the app's own noscript notice
     for (const w of [1440, 960]) await shot(`emergency_${w}`, w, 900, "/emergency", null, { js: false, reload: false, wait: 200 });
-    await shot("emergency_after_flat_1440", 1440, 900, "/emergency", async (p) => { await p.getByRole("button", { name: "FLATTEN ALL" }).click(); await p.waitForLoadState("load"); }, { js: false, reload: false, wait: 200 });
+    await shot("emergency_after_flat_1440", 1440, 900, "/emergency", async (p) => { await p.getByRole("button", { name: "FLAT ALL" }).click(); await p.waitForLoadState("load"); }, { js: false, reload: false, wait: 200 });
     await shot("noscript_1440", 1440, 900, "/accounts", null, { js: false, reload: false, wait: 200 });
     // a stale build: / serves the controls with the reason (the build record is moved away for this shot only)
     const info = path.join(DIST, ".creamflow_build.json");

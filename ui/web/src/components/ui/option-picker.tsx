@@ -73,7 +73,7 @@ export function OptionPicker({ value, groups, onChange, ariaLabel, trigger, anim
             style={{ width, maxHeight: visible * ROW_PX + 8 }}>
             {groups.map((g, gi) => (
               <div key={gi} role="group" aria-label={g.label}>
-                {g.label && <div className="eyebrow px-3.5 pb-1 pt-2 text-[10.5px]" aria-hidden="true">{g.label}</div>}
+                {g.label && <div className="eyebrow px-3.5 pb-1 pt-2 text-[11px]" aria-hidden="true">{g.label}</div>}
                 {g.options.map((o) => {
                   row += 1;
                   const i = row;

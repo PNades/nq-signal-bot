@@ -12,7 +12,8 @@ import { ApiError, postFile, postJson } from "@/lib/api";
 import { load, peek, prime } from "@/lib/prefetch";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-import { AutoHeight, FooterPage, PageHeader, Skeleton } from "@/shell/page";
+import { TH } from "@/lib/table";
+import { AutoHeight, FooterPage, PageHeader, Skeleton, PAGE_COLUMN } from "@/shell/page";
 import { pageById } from "@/shell/pages";
 import { btn } from "@/components/ui/dialog";
 import { FlipDiskDisplay } from "@/components/ui/flip-disk-matrix";
@@ -141,7 +142,7 @@ export function GameplanPage() {
 }
 
 function Frame({ children }: { children: ReactNode }) {
-  return <div className="mx-auto flex max-w-[1400px] flex-col gap-5 px-6 pb-0 pt-7 min-[1440px]:px-8" data-page="gameplan">{children}</div>;
+  return <div className={cn(PAGE_COLUMN, "flex flex-col gap-5")} data-page="gameplan">{children}</div>;
 }
 
 // the three top boxes (Status, Flags to review, Next; owner 2026-11-24, round 3): the same inner spacing and the same
@@ -167,11 +168,11 @@ const dayLabel = (d: string) => DAY_SHORT.format(new Date(`${d}T12:00:00Z`));
 
 /** a day's state as a small chip (the Day picker's rows) */
 function StateChip({ st }: { st?: { state: Status["state"]; counts_for_trading?: boolean; review_flags?: number } }) {
-  if (!st || st.state === "none") return <span className="rounded-xs border border-line-strong px-1.5 py-px text-[10.5px] text-text-3">none</span>;
+  if (!st || st.state === "none") return <span className="rounded-xs border border-line-strong px-1.5 py-px text-[12px] text-text-3">none</span>;
   const [txt, cls] = st.state === "parsed" ? ["not confirmed", "border-warn/60 text-warn"]
     : st.state === "changed" ? ["confirm again", "border-warn/60 text-warn"]
     : st.counts_for_trading ? ["confirmed", "border-ok/60 text-ok"] : ["training only", "border-line-strong text-text-2"];
-  return <span className={cn("rounded-xs border px-1.5 py-px text-[10.5px]", cls)}>{txt}</span>;
+  return <span className={cn("rounded-xs border px-1.5 py-px text-[12px]", cls)}>{txt}</span>;
 }
 
 /** the Day picker (owner 2026-11-17): the panel's own dropdown, today at the top with its state, then the stored days
@@ -203,7 +204,7 @@ function Countdown({ rules, isToday, nowMin, animated }: { rules: Rules; isToday
       <div className={cn(TILE_CONTENT, "flex flex-col justify-between")}>
         <div className="eyebrow">Next</div>
         <div className="text-[13px] text-text-2">{m.label}</div>
-        <div className="font-mono text-[11px] text-text-3">hours : minutes, New York time</div>
+        <div className="font-mono text-[12px] text-text-3">hours : minutes, New York time</div>
       </div>
       <FlipDiskDisplay text={m.text} rows={9} animated={animated} className="w-[170px]" label={`${m.text} ${m.label}`} />
     </section>
@@ -256,7 +257,7 @@ function Timeline({ rules, nowMin }: { rules: Rules; nowMin: number | null }) {
         {ticks.map((m) => <line key={m} x1={x(m)} x2={x(m)} y1="56" y2={m % 60 === 0 ? 64 : 60} stroke="#484848" strokeWidth="1" />)}
       </svg>
       {/* the labels as HTML (crisp at every width; the SVG stretches) */}
-      <div className="relative mt-1 h-4 font-mono text-[11px] text-text-3">
+      <div className="relative mt-1 h-4 font-mono text-[12px] text-text-3">
         {ticks.filter((m) => m % 60 === 0).map((m) => (
           <span key={m} className="absolute -translate-x-1/2" style={{ left: `${(x(m) / W) * 100}%` }} data-tick-label>{`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`}</span>
         ))}
@@ -419,7 +420,7 @@ function Parsed({ data, onChange }: { data: GameplanData; onChange: (d: Gameplan
       <section className="rounded-md border border-line bg-bg-1 p-4" aria-label="The parsed gameplan" data-parsed>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="eyebrow">Entries · click a value to edit it (each edit is kept apart, so a re-parse never loses it)</div>
-          <div className="font-mono text-[11.5px] text-text-3">{g.source.file} · parser v{g.source.parser_version}{g.source.cost_usd != null ? ` · $${g.source.cost_usd.toFixed(2)}` : ""}</div>
+          <div className="font-mono text-[12px] text-text-3">{g.source.file} · parser v{g.source.parser_version}{g.source.cost_usd != null ? ` · $${g.source.cost_usd.toFixed(2)}` : ""}</div>
         </div>
         <div className="mt-3 grid gap-3 min-[900px]:grid-cols-3" data-plan-row>
           <PlanCell label="HVL" value={g.hvl} flags={planFlag("hvl")} onSave={(v) => save("hvl", v)} />
@@ -430,7 +431,7 @@ function Parsed({ data, onChange }: { data: GameplanData; onChange: (d: Gameplan
           <table className="w-full min-w-[980px] border-collapse text-[13px]">
             <thead className="sticky top-0 bg-bg-2 text-left">
               <tr>{["Entry", "Side", "Zone", "Trigger", "ES gates", "Stop", "Targets", "Invalidation"].map((h, i) => (
-                <th key={h} className={cn("eyebrow px-3 py-2 font-normal", i === 0 && "sticky left-0 z-10 bg-bg-2")}>{h}</th>))}</tr>
+                <th key={h} className={cn(TH, i === 0 && "sticky left-0 z-10 bg-bg-2")}>{h}</th>))}</tr>
             </thead>
             <tbody>
               {g.zones.map((z) => <EntryRow key={z.id} z={z} flags={flags} save={save} />)}
@@ -483,7 +484,7 @@ function OkButton({ flag }: { flag: Flag }) {
   if (!ctx || flag.review === false) return null;
   return (
     <button type="button" disabled={busy} data-ok-flag
-      className="ml-1.5 whitespace-nowrap rounded-xs border border-warn/60 px-1.5 py-px font-mono text-[10.5px] text-warn hover:bg-warn/10 disabled:opacity-50"
+      className="ml-1.5 whitespace-nowrap rounded-xs border border-warn/60 px-1.5 py-px font-mono text-[12px] text-warn hover:bg-warn/10 disabled:opacity-50"
       onClick={async (e) => {
         e.stopPropagation(); setBusy(true);
         try { ctx.onChange(await postJson<GameplanData>("/api/gameplan/accept", { date: ctx.date, field: flag.field, flag: flag.reason })); }
@@ -496,7 +497,7 @@ function OkButton({ flag }: { flag: Flag }) {
 function FlagNote({ flags }: { flags: Flag[] }) {
   if (!flags.length) return null;
   return (
-    <div className="mt-1 flex max-w-[44ch] flex-col gap-1 text-[11.5px] leading-4 text-warn" data-flag-note>
+    <div className="mt-1 flex max-w-[44ch] flex-col gap-1 text-[12px] leading-4 text-warn" data-flag-note>
       {flags.map((f, i) => <div key={i}>{f.reason}<OkButton flag={f} /></div>)}
     </div>
   );
@@ -542,7 +543,7 @@ function Inline({ text, edit, save, mono = true, options, wide = false, startOpe
       ) : (
         <button type="button" onClick={() => { setV(edit); setOn(true); }} className={cn("text-left hover:text-cream", mono && "font-mono", text === "—" ? "text-text-3" : "text-text-1")}>{text}</button>
       )}
-      {err && <span className="mt-1 block text-[11.5px] text-crit">{err}</span>}
+      {err && <span className="mt-1 block text-[12px] text-crit">{err}</span>}
     </span>
   );
 }
@@ -573,8 +574,9 @@ function EntryRow({ z, flags, save }: { z: Entry; flags: Flag[]; save: Save }) {
 
 function PlanCell({ label, value, flags, onSave }: { label: string; value: Range; flags: Flag[]; onSave: (v: string) => Promise<void> }) {
   return (
-    <table className={cn("w-full rounded-sm border border-line bg-bg-2", flags.length > 0 && "border-l-2 border-l-warn")}><tbody><tr>
-      <th className="eyebrow w-[110px] px-3 py-2 text-left font-normal">{label}</th>
+    // flagged: the warn side bar on a square box, like the banners (finding 42)
+    <table className={cn("w-full border border-line bg-bg-2", flags.length > 0 ? "border-l-2 border-l-warn" : "rounded-sm")}><tbody><tr>
+      <th className={cn(TH, "w-[110px] text-left")}>{label}</th>
       <EditCell text={fmtR(value)} edit={value ? fmtR(value) : ""} flags={flags} save={onSave} />
     </tr></tbody></table>
   );
@@ -660,7 +662,7 @@ function Levels({ data }: { data: GameplanData }) {
             <span className="font-mono text-text-1">{fmtR(r.price)}</span>
             <span className="flex flex-wrap justify-end gap-1">
               <span className="font-mono text-text-2">{r.label}</span>
-              {r.tags.map((t) => <span key={t} className={cn("rounded-xs border px-1.5 py-px font-mono text-[10.5px]",
+              {r.tags.map((t) => <span key={t} className={cn("rounded-xs border px-1.5 py-px font-mono text-[12px]",
                 t === "buy" ? "border-ok/50 text-ok" : t === "sell" ? "border-pnl-down/50 text-pnl-down" : "border-line-strong text-text-2")}>{t}</span>)}
             </span>
           </li>

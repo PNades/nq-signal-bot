@@ -21,7 +21,7 @@ export function ruleText(a: Record<string, unknown>) {
 
 function Badge({ tone, icon: Icon, children }: { tone: "cream" | "ok" | "warn" | "crit" | "stale"; icon?: typeof Clock; children: React.ReactNode }) {
   const t = { cream: "border-gold/40 text-gold", ok: "border-ok/40 text-ok", warn: "border-warn/50 text-warn", crit: "border-crit/50 text-crit", stale: "border-line-strong text-text-2" }[tone];
-  return <span className={cn("inline-flex h-5 items-center gap-1 rounded-xs border px-1.5 font-mono text-[10px] tracking-[0.06em]", t)}>{Icon && <Icon className="size-3" aria-hidden="true" />}{children}</span>;
+  return <span className={cn("inline-flex h-5 items-center gap-1 rounded-xs border px-1.5 font-mono text-[11px] tracking-[0.06em]", t)}>{Icon && <Icon className="size-3" aria-hidden="true" />}{children}</span>;
 }
 
 export function AccountCard({ row, presets, onOpen }: { row: Row; presets: Preset[]; onOpen: () => void }) {
