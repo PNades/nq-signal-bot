@@ -1447,6 +1447,25 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   answered state and the append of a new answer). The record of the touches the preview cards showed comes from the
   preview round's card files (`preview_touches`), not from the answers, so they stay excluded from every real round:
   9,446 touches before and after, identical (test `test_deleting_preview_answers_keeps_their_touches_excluded`).
+- **Q-design-fixes-1 (owner 2026-11-30; the design pass's fixes, batch 1 of 3, built 2026-11-30 on the synthetic panel,
+  waiting for the owner's review; `docs/design/design_fixes_1.md`, findings by number from
+  `<reports_dir>/design_pass_2026-11-30/report.html`):** MASTER.md and the earlier decisions unchanged. (7) dialogs open
+  below the 52-px top bar (backdrop and box), KILL and FLAT ALL keep the pointer while a dialog is open and act on the
+  first click (it closes the dialog, a busy one too); only the kill confirm covers the top bar; a browser test clicks
+  both over a Radix dialog, the ? sheet and the palette; (27) `/emergency` lists only accounts that can trade (saved,
+  active, not archived) with a line counting the others; its button keeps SPEC §9b's name FLATTEN ALL; (2) a KPI
+  sparkline is coloured by its own direction (last point against first: green up, red down, gold flat), never the
+  badge's; (4, 13) KPI and stats numbers roll 400 ms (`--d-number`) only within one measure: a $/R or account switch
+  swaps them at once, and on Performance the top-bar switcher keeps the shown account's name until its numbers arrive,
+  so name and numbers change in the same frame; (1) Home's title draws "Cream" and "Flow" from two single-face font
+  families (no style matching; the italic "Cream" didn't reproduce in 40 loads before the change); (10) the account
+  form's labels no longer repeat a unit the input shows; (30) price labels that wouldn't fit whole are left out
+  (`entireTextOnly`), and the Review chart leaves out a time label cut at the left edge; (14) Calm is still: the dock
+  label appears at once, the engine ping runs in Full only, no CSS animation runs in Calm, and under reduced motion an
+  animation plays once (no 1-ms loops); (15) the calendar's day panel is sized to its trades and opens inside the
+  window above the dock (the page scrolls first if needed), entering 250 ms, leaving 175 ms; (9) the dock and the
+  unsaved-changes bar are on the top bar's z layer (30), under popovers (40); (20) the border beam turns by a
+  compositor animation (idle main-thread work on Trades 303 → 6 ms per second).
 - **Q-ui-polish-3 (owner 2026-11-24; UI polish round 3, built 2026-11-24 on the synthetic panel, waiting for the
   owner's review; `docs/design/build_ui_polish_3.md`):** no font change (Geist Mono kept, see Q-ui-polish-2 (2));
   (1) the calendar stats' smaller parts ("10 green · 9 red", "11 W · 20 L", the best / worst day's date) sit on the

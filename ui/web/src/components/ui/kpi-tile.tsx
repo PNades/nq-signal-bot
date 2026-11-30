@@ -5,6 +5,10 @@
 // border is nearly invisible on cards); `animate` off = Calm (values snap, the line doesn't draw in).
 // The delta badge sits beside the value in a wide tile and under it in a narrow one (container query), so a row
 // of tiles never mixes the two.
+// Design pass 2026-11-30 (owner): the sparkline is coloured by its own direction (its last point against its first:
+// rising green, falling red, flat gold), never by the badge's comparison; the number rolls 400 ms (MASTER --d-number)
+// only while it stays the same measure: when `valueKey` changes (the $/R unit, the account) the whole tile swaps at
+// once, so a roll never shows mixed units or one account's numbers under another's name.
 
 import { type ClassValue, clsx } from "clsx";
 import { ArrowUpRight } from "lucide-react";
@@ -38,6 +42,8 @@ export type KpiTileProps = {
   loading?: boolean;
   /** CreamFlow: false = Calm (no roll, no draw-in) */
   animated?: boolean;
+  /** CreamFlow: what the value measures (e.g. unit and account); a change swaps the value and line at once, no roll */
+  valueKey?: string;
   className?: string;
 };
 
@@ -59,7 +65,8 @@ const [W, H, PAD] = [100, 40, 3];
 const EASE = [0.22, 1, 0.36, 1] as const;
 const INSTANT = { duration: 0 } as const;
 const tween = (duration: number) => ({ duration, ease: EASE });
-const [ROLL, MORPH, DRAW] = [0.6, 0.5, 0.9].map(tween);
+// ROLL and MORPH = MASTER §7 --d-number (400 ms); DRAW is the line's one-time draw-in
+const [ROLL, MORPH, DRAW] = [0.4, 0.4, 0.9].map(tween);
 const SKELETON = "block animate-pulse rounded-sm bg-bg-3 motion-reduce:animate-none";
 const VALUE = "font-mono font-medium text-[24px] text-text-1 tabular-nums leading-none tracking-tight";
 const TILE = "@container flex min-w-0 flex-col gap-3 rounded-md border border-line-strong/70 bg-bg-2 p-4 text-text-1";
@@ -85,11 +92,19 @@ function placePoints(trend: readonly number[], labels?: readonly string[]) {
   }));
 }
 
+/** The line's own direction: its last point against its first (flat when equal or under two points). */
+function lineDirection(points: readonly Point[]): "up" | "down" | "flat" {
+  if (points.length < 2) return "flat";
+  const d = points[points.length - 1].value - points[0].value;
+  return d > 0 ? "up" : d < 0 ? "down" : "flat";
+}
+const LINE_TONE = { up: "text-pnl-up", down: "text-pnl-down", flat: "text-gold" } as const;
+
 const spot = (point: Point) => ({ left: `${(point.x / W) * 100}%`, top: `${(point.y / H) * 100}%` });
 
 export function KpiTile({
   label, value, format = decimal.format, delta, deltaLabel, lowerIsBetter = false, trend = [], trendLabels,
-  live = false, loading = false, animated = true, className,
+  live = false, loading = false, animated = true, valueKey = "", className,
 }: KpiTileProps) {
   const systemReduced = useSyncExternalStore(watchMotion, reducesMotion, () => false);
   const reduced = systemReduced || !animated;
@@ -108,6 +123,10 @@ export function KpiTile({
 
   const target = isEmpty ? 0 : value;
   const shown = useMotionValue(reduced ? target : 0);
+  // a new measure (unit, account): jump to the new value in this very render, before the text below reads it, so no
+  // frame pairs the new format with the old number (React's adjust-state-while-rendering pattern; jump is idempotent)
+  const [measure, setMeasure] = useState(valueKey);
+  if (measure !== valueKey) { setMeasure(valueKey); shown.jump(target); }
   const text = useTransform(() => {
     const now = format(shown.get());
     return point ? format(point.value) : isEmpty ? "—" : now;
@@ -159,7 +178,7 @@ export function KpiTile({
             ) : null}
           </div>
           <p className={CAPTION}>{point ? point.label : isEmpty ? "No data yet" : deltaLabel}</p>
-          <div className={cn(SPARK, hasDelta ? toneText : "text-gold")}>
+          <div className={cn(SPARK, LINE_TONE[lineDirection(points)])} data-line={lineDirection(points)}>
             <svg aria-hidden="true" className="block size-full touch-pan-y overflow-visible" onPointerDown={pick} onPointerMove={pick} preserveAspectRatio="none" viewBox={`0 0 ${W} ${H}`}>
               <defs>
                 <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
@@ -174,8 +193,8 @@ export function KpiTile({
                 <path className="stroke-current opacity-50 [stroke-dasharray:3_4]" d={`M${PAD} ${H / 2} H${W - PAD}`} vectorEffect="non-scaling-stroke" />
               ) : (
                 <g clipPath={`url(#${id}-clip)`}>
-                  <motion.path animate={{ d: area }} fill={`url(#${id}-fill)`} initial={false} key={`area-${points.length}-${reduced}`} transition={reduced ? INSTANT : MORPH} />
-                  <motion.path animate={{ d: line }} fill="none" initial={false} key={`line-${points.length}-${reduced}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} transition={reduced ? INSTANT : MORPH} vectorEffect="non-scaling-stroke" />
+                  <motion.path animate={{ d: area }} fill={`url(#${id}-fill)`} initial={false} key={`area-${points.length}-${reduced}-${valueKey}`} transition={reduced ? INSTANT : MORPH} />
+                  <motion.path animate={{ d: line }} fill="none" initial={false} key={`line-${points.length}-${reduced}-${valueKey}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} transition={reduced ? INSTANT : MORPH} vectorEffect="non-scaling-stroke" />
                 </g>
               )}
             </svg>

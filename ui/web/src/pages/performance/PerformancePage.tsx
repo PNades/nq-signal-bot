@@ -7,7 +7,7 @@
 // (KPIs, stats, Equity, Drawdown, Monte Carlo, Calendar, Trades) follows the plan's dollars; R doesn't change by plan.
 // Real-trades phases (demo, prop, live): the account filter and the top-bar account switcher are one selection, in
 // sync both ways. All phases shows both (the plan prices the backtest part, the account filters the real trades).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import { CalendarRange, Download, Info, Layers, Route, Wallet, X } from "lucide-react";
 import KpiTile from "@/components/ui/kpi-tile";
@@ -144,7 +144,7 @@ function Notices({ notices }: { notices: Notice[] }) {
 
 export function PerformancePage() {
   const animated = useAnimated();
-  const { focus, setFocus } = useFocusAccount();
+  const { focus, setFocus, holdLabel } = useFocusAccount();
   const [variant] = useState(readVariant);
   const [tab, setTab] = useState("equity");
   // the Equity panel's two views: the curve, and live vs expected (SPEC §9b item 6; inside Equity so the page keeps the
@@ -236,6 +236,12 @@ export function PerformancePage() {
   const viewAccount = data?.selection.account ?? account;
   const viewPhase = data?.selection.phase ?? phase;
   const viewReal = REAL.has(viewPhase);
+  // a real-trades view (its numbers are one account's) whose data still answers another account: the top bar keeps that
+  // account's name until the new numbers arrive, then both change in one frame (design pass 2026-11-30)
+  // (no focus yet: the switcher would show its first account, so it shows the data's own, e.g. All accounts)
+  const heldName = data && !refused && viewReal && focus !== viewAccount ? viewAccount : null;
+  useLayoutEffect(() => { holdLabel(heldName); }, [heldName, holdLabel]);
+  useLayoutEffect(() => () => holdLabel(null), [holdLabel]);
   const viewQuery = useMemo(() => new URLSearchParams(dataQuery ?? query), [dataQuery, query]);
   const viewPlan = viewQuery.get("plan") ?? planId;
   const viewRange = rangeOf(viewQuery);
@@ -297,6 +303,8 @@ export function PerformancePage() {
     return a === null || b === null || !b ? undefined : ((a - b) / Math.abs(b)) * 100;
   };
   const S = data?.kpis;
+  // what the numbers measure: a unit or account switch swaps them at once, other changes roll (design pass 2026-11-30)
+  const measure = `${unit}|${viewAccount}`;
   const series = {
     net: num(kt?.series.net_usd), netR: num(kt?.series.net_r), tr: num(kt?.series.trades), rpt: num(kt?.series.r_per_trade), upt: num(kt?.series.usd_per_trade),
     wr: num(kt?.series.win_rate, 100), dd: num(kt?.series.dd_usd),
@@ -377,11 +385,11 @@ export function PerformancePage() {
               ].map((k) => (
                 <Spotlight key={k.label} enabled={animated} className="rounded-md" data-kpi={k.label}>
                   <KpiTile label={k.label} value={k.value} format={k.fmt} trend={k.trend} trendLabels={labels} delta={k.trend.filter(Number.isFinite).length > 1 ? k.delta : undefined}
-                    deltaLabel={deltaLabel} lowerIsBetter={k.lower} animated={animated} className="h-full min-h-[200px] bg-bg-2/90" />
+                    deltaLabel={deltaLabel} lowerIsBetter={k.lower} animated={animated} valueKey={measure} className="h-full min-h-[200px] bg-bg-2/90" />
                 </Spotlight>
               ))}
             </motion.div>
-            <motion.div variants={item}><Reveal show={!!S && S.trades > 0}>{S && <StatsBox variant={variant} s={S} unitR={unit === "r"} animated={animated} />}</Reveal></motion.div>
+            <motion.div variants={item}><Reveal show={!!S && S.trades > 0}>{S && <StatsBox variant={variant} s={S} unitR={unit === "r"} animated={animated} measure={measure} />}</Reveal></motion.div>
             {/* "All accounts": the per-account table opens and closes with the height glide (owner 2026-11-16) */}
             <motion.div variants={item}><Reveal show={!!data.breakdown} data-breakdown-reveal="">{data.breakdown && <AccountBreakdown data={data.breakdown} focus={null} onPick={pickAccount}
               editable={(n) => !!data.accounts.find((a) => a.name === n)?.editable} onEdit={editAccount} />}</Reveal></motion.div>

@@ -28,6 +28,10 @@ function useDebounced<T>(value: T, ms: number) {
   return v;
 }
 
+// field kinds whose input shows the unit itself (NumberInput's suffix): their label doesn't repeat it (design pass
+// 2026-11-30, finding 10: "Minimum trading days days")
+const SUFFIXED = new Set(["money", "pct", "number", "int"]);
+
 function FieldInput({ f, acc, set, issues, animated }: { f: FieldDef; acc: Acc; set: (k: string, v: unknown) => void; issues: FieldIssue[]; animated: boolean }) {
   const v = acc[f.key];
   const invalid = issues.some((i) => i.level === "error");
@@ -295,7 +299,7 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
               <h2 id={`grp-${g.id}`} className="m-0 font-display text-[24px] font-normal leading-7 text-text-1">{g.title} <span className="italic text-cream">{g.titleItalic}</span></h2>
               <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
                 {g.fields.filter((f) => !f.when || f.when(acc)).map((f) => (
-                  <Field key={f.key} label={f.label} htmlFor={`fld-${f.key}`} unit={f.kind === "money" || f.kind === "pct" ? undefined : f.unit} help={f.help} issues={issuesOf(f.key)} wide={f.wide}>
+                  <Field key={f.key} label={f.label} htmlFor={`fld-${f.key}`} unit={SUFFIXED.has(f.kind) ? undefined : f.unit} help={f.help} issues={issuesOf(f.key)} wide={f.wide}>
                     {f.kind === "divisor" ? <DivisorField acc={acc} original={original} set={patch} animated={animated} />
                       : f.kind === "tiers" ? <TiersField acc={acc} set={set} />
                       : f.kind === "after" ? <AfterFirstField acc={acc} set={set} animated={animated} />

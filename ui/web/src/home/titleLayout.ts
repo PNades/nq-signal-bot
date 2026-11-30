@@ -1,5 +1,6 @@
 // Geometry of the Home title, shared by the particle title and the scene's nodes and lines, so both always
 // lay out from the same numbers. Recomputed whenever the content area changes size (owner 2026-11-14).
+import { titleFonts } from "./titleFonts";
 
 /** Padding of the invisible outline the connecting lines end on, as a share of the wordmark's capital-letter
  *  height (owner 2026-11-14: about a quarter, ≈ 45-50 px at 1920 px wide; proportional at every size). The corner
@@ -42,7 +43,8 @@ export function layoutTitle(W: number, H: number, step = 3): TitleLayout {
   c.width = W; c.height = H;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
   const size = titleSize(W, H);
-  const upright = `400 ${size}px "Instrument Serif"`, italic = `italic 400 ${size}px "Instrument Serif"`;
+  // each face is its own family (titleFonts.ts): "Cream" can only come from the upright file
+  const { upright, italic } = titleFonts(size);
   ctx.textBaseline = "alphabetic";
   ctx.font = upright;
   const mA = ctx.measureText("Cream");

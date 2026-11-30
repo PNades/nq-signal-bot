@@ -110,6 +110,8 @@ function App() {
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const [focus, setFocusState] = useState<string | null>(readFocus);
   const setFocus = useCallback((name: string) => { setFocusState(name); writeFocus(name); }, []);
+  // the switcher's label while a page still shows another account's numbers (lib/focus.ts holdLabel)
+  const [heldLabel, holdLabel] = useState<string | null>(null);
   // open a path (a page, or a page's sub-path such as /accounts/new) once its data is loaded; the page's own popstate
   // listener follows it; `state` rides on the history entry (e.g. where the account editor's back button goes)
   const go = useCallback((path: string, state: Record<string, unknown> = {}) => {
@@ -261,7 +263,7 @@ function App() {
     <>
       <TopBar pageName={page.name} status={status} connected={connected} onEffects={changeEffects} onNavigate={navigate}
         onResult={onResult} killOpen={killOpen} setKillOpen={setKillOpen} onPalette={() => setPaletteOpen(true)} animated={animated}
-        onOpenPath={openPath} focus={focus} onFocus={setFocus} />
+        onOpenPath={openPath} focus={heldLabel ?? focus} onFocus={setFocus} />
       <TickerTape items={[]} calm={!animated} note="Today's key levels appear here once the live engine runs (step 22)." />
       <Banners animated={animated} fold={view !== "home"} />
       {/* a page change whose data takes longer than ~300 ms: a thin line under the top bar (it never moves the layout) */}
@@ -275,7 +277,7 @@ function App() {
   return (
     <MotionConfig nonce={STYLE_NONCE} reducedMotion={animated ? "never" : "always"}>
     <EffectsContext.Provider value={fx}>
-    <FocusContext.Provider value={{ focus, setFocus }}>
+    <FocusContext.Provider value={{ focus, setFocus, holdLabel }}>
     <NavContext.Provider value={nav}>
       <AppFrame active={view} animated={animated} hideDock={view === "home"} onNavigate={navigate} top={top}>
         {/* the pages crossfade (both on screen at once, never a blank gap); Home fills the whole content area (its bottom

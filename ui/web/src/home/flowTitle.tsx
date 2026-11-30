@@ -4,6 +4,7 @@
 // The loop stops while the tab is hidden (MASTER §8).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TitleLayout } from "./titleLayout";
+import { loadTitleFonts, titleFontsLoaded } from "./titleFonts";
 
 /** `layout`: the shared title geometry (order flow uses it; re-laid out on every size change). */
 export interface ConceptProps { skip: boolean; still: boolean; onSettled: () => void; layout?: TitleLayout | null }
@@ -15,16 +16,12 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export function useFontsReady() {
-  // already loaded (any visit after the first): ready in the very first frame (owner 2026-11-16: Home complete at once)
-  const [ready, setReady] = useState(() => {
-    try { return document.fonts.check('400 120px "Instrument Serif"', "CreamFlow") && document.fonts.check('italic 400 120px "Instrument Serif"', "Flow"); } catch { return false; }
-  });
+  // already loaded (any visit after the first): ready in the very first frame (owner 2026-11-16: Home complete at once).
+  // The title's own two faces (titleFonts.ts, design pass 2026-11-30): the layout waits for both.
+  const [ready, setReady] = useState(titleFontsLoaded);
   useEffect(() => {
     let live = true;
-    Promise.all([
-      document.fonts.load('400 120px "Instrument Serif"', "CreamFlow"),
-      document.fonts.load('italic 400 120px "Instrument Serif"', "Flow"),
-    ]).finally(() => live && setReady(true));
+    loadTitleFonts().finally(() => live && setReady(true));
     return () => { live = false; };
   }, []);
   return ready;

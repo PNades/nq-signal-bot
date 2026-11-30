@@ -213,17 +213,20 @@ export function ComparePlans({ rows, selected, onPick, horizon }: { rows: (PlanB
 }
 
 // ── the stats box under the KPI tiles ──
-/** A number that glides to its new value (the number ticker, DeltaNumberTicker 44850; Calm: at once). */
+/** A number that glides to its new value (the number ticker, DeltaNumberTicker 44850; Calm: at once), in MASTER's
+ *  --d-number (400 ms). It glides only within one measure: statItems keys it by the measure (the $/R unit, the account),
+ *  so a switch of either swaps it at once (design pass 2026-11-30, owner: never mixed units, never one account's
+ *  numbers under another's name). */
 export function Num({ v, f, animated }: { v: number | null; f: (n: number) => string; animated: boolean }) {
   if (v === null) return <>—</>;
   return <DeltaNumberTicker value={v} format={f} showAbsolute={false} showPercent={false} ghost={false} tooltip={false}
-    duration={animated ? 420 : 0} valueClassName="!mt-0 !leading-[inherit]" tabIndex={-1}
+    duration={animated ? 400 : 0} valueClassName="!mt-0 !leading-[inherit]" tabIndex={-1}
     // inline in the cell's text: no gap for the (unused) delta chip, no ghost line below
     className="!inline-flex !gap-0 align-baseline [&>div>span+span]:hidden [&>span]:hidden" />;
 }
 
-function statItems(s: Stats, unitR: boolean, animated: boolean) {
-  const N = (x: number | null, f: (n: number) => string) => <Num v={x} f={f} animated={animated} />;
+function statItems(s: Stats, unitR: boolean, animated: boolean, measure: string) {
+  const N = (x: number | null, f: (n: number) => string) => <Num key={measure} v={x} f={f} animated={animated} />;
   const m = (n: number) => money(n), int = (n: number) => String(Math.round(n)), one = (n: number) => n.toFixed(1);
   return {
     net: unitR ? <span className={pnlClass(s.net_r)}>{N(s.net_r, rr)}</span> : <span className={pnlClass(s.net_usd)}>{N(s.net_usd, m)}</span>,
@@ -237,8 +240,8 @@ function statItems(s: Stats, unitR: boolean, animated: boolean) {
 }
 
 /** Stats box A: one bordered grid, ten cells (after Stats Grid). */
-function StatsA({ s, unitR, animated }: { s: Stats; unitR: boolean; animated: boolean }) {
-  const i = statItems(s, unitR, animated);
+function StatsA({ s, unitR, animated, measure }: { s: Stats; unitR: boolean; animated: boolean; measure: string }) {
+  const i = statItems(s, unitR, animated, measure);
   const cells: [string, ReactNode, string?][] = [
     ["Net", i.net], ["Wins / losses", i.wl], ["Average win", i.avgWin, "text-pnl-up"], ["Average loss", i.avgLoss, "text-pnl-down"],
     ["Longest streak W / L", i.streakLong], ["Largest win", i.bigWin, "text-pnl-up"], ["Largest loss", i.bigLoss, "text-pnl-down"],
@@ -256,8 +259,8 @@ function StatsA({ s, unitR, animated }: { s: Stats; unitR: boolean; animated: bo
 }
 
 /** Stats box B: four grouped cards, each a pair of related numbers; wins vs losses as a split bar (after Insight Cards). */
-function StatsB({ s, unitR, animated }: { s: Stats; unitR: boolean; animated: boolean }) {
-  const i = statItems(s, unitR, animated);
+function StatsB({ s, unitR, animated, measure }: { s: Stats; unitR: boolean; animated: boolean; measure: string }) {
+  const i = statItems(s, unitR, animated, measure);
   const wr = s.wins + s.losses ? s.wins / (s.wins + s.losses) : 0;
   const pair = (a: [string, ReactNode, string?], b: [string, ReactNode, string?]) => (
     <div className="mt-2 grid grid-cols-2 gap-3">
@@ -285,8 +288,9 @@ function StatsB({ s, unitR, animated }: { s: Stats; unitR: boolean; animated: bo
   );
 }
 
-export function StatsBox({ variant, s, unitR, animated }: { variant: Variant; s: Stats; unitR: boolean; animated: boolean }) {
-  return variant === "b" ? <StatsB s={s} unitR={unitR} animated={animated} /> : <StatsA s={s} unitR={unitR} animated={animated} />;
+/** `measure`: what the numbers measure (unit and account); a change swaps them at once instead of rolling. */
+export function StatsBox({ variant, s, unitR, animated, measure = "" }: { variant: Variant; s: Stats; unitR: boolean; animated: boolean; measure?: string }) {
+  return variant === "b" ? <StatsB s={s} unitR={unitR} animated={animated} measure={measure} /> : <StatsA s={s} unitR={unitR} animated={animated} measure={measure} />;
 }
 
 /** Headline numbers as their own small stats (owner 2026-11-15: label above, value below, like the KPI tiles), one

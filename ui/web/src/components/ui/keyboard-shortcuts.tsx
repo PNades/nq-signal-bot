@@ -65,8 +65,9 @@ export function ShortcutsDialog({ groups, open, onOpenChange, animated = true, t
     <div ref={rootRef}>
       <AnimatePresence>
         {open && (
-          <motion.div className="fixed inset-0 z-[50] flex items-start justify-center overflow-y-auto p-4 pt-[12vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t(0.16)}>
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-[8px]" onClick={() => onOpenChange(false)} aria-hidden />
+          // below the 52-px top bar, like the palette: nothing covers KILL / FLAT ALL (pages/shell.md; design pass 2026-11-30)
+          <motion.div className="fixed inset-x-0 bottom-0 top-[52px] z-[50] flex items-start justify-center overflow-y-auto p-4 pt-[12vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t(0.16)}>
+            <div className="fixed inset-x-0 bottom-0 top-[52px] bg-black/60 backdrop-blur-[8px]" onClick={() => onOpenChange(false)} aria-hidden />
             <motion.div role="dialog" aria-modal="true" aria-label={title}
               className="relative z-[1] w-full max-w-lg overflow-hidden rounded-lg border border-line-strong bg-bg-3 text-text-1 shadow-[0_24px_64px_rgba(0,0,0,.7)]"
               initial={animated ? { opacity: 0, y: 8, scale: 0.98 } : { opacity: 0 }} animate={{ opacity: 1, y: 0, scale: 1 }}

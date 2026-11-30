@@ -4,7 +4,8 @@
 // active page marked with a cream dot and label, `animated` off = Calm (no magnification), the mobile menu dropped
 // (the panel targets 960 px and up). `trailing` (owner 2026-11-15): an element after the items, behind a hairline
 // (the minimize circle). Magnification up to 1.2× only (owner 2026-11-15); the hover labels draw above the
-// unsaved-changes bar (the dock's layer sits over the bar's, and the bar keeps clear of the label zone).
+// unsaved-changes bar (both on the chrome layer, z 30, the dock later in the page so it draws over the bar; the bar keeps
+// clear of the label zone).
 // Smooth sweep (owner 2026-11-15): every icon keeps a fixed 40-px slot (nothing reflows); the magnification is a
 // `scale` transform from the bottom edge, driven by a critically damped spring (GPU-friendly, no width/height
 // animation); each icon's centre is measured once when the pointer enters the dock, not on every move; pointer moves
@@ -33,7 +34,7 @@ export function FloatingDock({ items, active, onPick, animated = true, className
       className={cn("mx-auto flex h-16 items-end gap-3 rounded-lg border border-white/[.08] bg-bg-2/70 px-3 pb-2.5 shadow-[0_18px_40px_rgba(0,0,0,.5)] backdrop-blur-md", className)}
     >
       {items.map((item) => (
-        <IconContainer mouseX={mouseX} epoch={epoch} key={item.id} item={item} active={item.id === active} onPick={onPick} />
+        <IconContainer mouseX={mouseX} epoch={epoch} key={item.id} item={item} active={item.id === active} onPick={onPick} animated={animated} />
       ))}
       {trailing && <span className="mb-1 h-8 w-px self-end bg-white/10" aria-hidden="true" />}
       {trailing}
@@ -41,7 +42,7 @@ export function FloatingDock({ items, active, onPick, animated = true, className
   );
 }
 
-function IconContainer({ mouseX, epoch, item, active, onPick }: { mouseX: MotionValue<number>; epoch: number; item: DockItem; active: boolean; onPick?: (id: string) => void }) {
+function IconContainer({ mouseX, epoch, item, active, onPick, animated }: { mouseX: MotionValue<number>; epoch: number; item: DockItem; active: boolean; onPick?: (id: string) => void; animated: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const centre = useRef(-1e6);
   useLayoutEffect(() => {
@@ -59,7 +60,8 @@ function IconContainer({ mouseX, epoch, item, active, onPick }: { mouseX: Motion
       <AnimatePresence>
         {hovered && (
           <motion.div style={{ y: labelY }} className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2">
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 2 }} transition={{ duration: 0.14 }}
+            // Calm: the label appears and goes at once (MASTER §8; design pass 2026-11-30, finding 14)
+            <motion.div initial={animated ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} exit={animated ? { opacity: 0, y: 2 } : { opacity: 0 }} transition={{ duration: animated ? 0.14 : 0 }}
               className="w-fit whitespace-pre rounded-xs border border-line-strong bg-bg-3 px-2 py-0.5 text-[12px] text-text-1">
               {item.title}
             </motion.div>

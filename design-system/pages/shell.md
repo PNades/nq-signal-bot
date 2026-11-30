@@ -58,7 +58,9 @@
 
 ## z-index scale
 `base 0` · `sticky 10` (table headers) · `sidebar 20` · `topbar 30` · `popover 40` · `dialog 50` · `toast 60` ·
-`critical 70` (critical banner, kill confirm). No ad-hoc z-index values.
+`critical 70` (critical banner, kill confirm). No ad-hoc z-index values. The dock and the unsaved-changes bar are
+chrome on the `topbar` layer (owner 2026-11-30, design pass finding 9: every popover and dropdown draws over the dock);
+dialog backdrops start below the top bar, so KILL and FLAT ALL stay uncovered and clickable (finding 7).
 
 ## Keyboard
 `1`–`6` open pages in sidebar order (Home 1, Live 2 from step 21, Gameplan, Accounts, Settings, Review, Performance

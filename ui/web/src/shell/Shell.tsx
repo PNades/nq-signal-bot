@@ -65,7 +65,8 @@ export function TopBar({ pageName, status, connected, onEffects, onNavigate, onO
         onManage={() => onNavigate("accounts")} onAdd={() => onOpenPath("/accounts/new")} />
       <div className="ml-auto flex shrink-0 items-center gap-2.5">
         <Status variant={pill.variant} data-hint={connected ? status?.engine.note : "The panel lost its server. Kill/flat from this page won't arrive: use the emergency page, nqbot kill / nqbot flat, or Discord."}>
-          <StatusIndicator pulse={pill.variant === "ok"} /><StatusLabel>{pill.word}</StatusLabel>
+          {/* the healthy engine's ping runs in Full only (Calm is still; MASTER §8, design pass 2026-11-30) */}
+          <StatusIndicator pulse={pill.variant === "ok" && animated} /><StatusLabel>{pill.word}</StatusLabel>
         </Status>
         <span className={cn("flex items-center gap-1 font-mono text-[13px]", connected ? "text-text-1" : "cf-stale")} data-hint={connected ? "Eastern time from this computer's clock" : "No server: the clock is this computer's, not checked"}>
           {!connected && <Clock className="size-3.5" aria-hidden="true" />}{etClock(now)} <span className="text-text-3">ET</span>
@@ -139,8 +140,10 @@ function Dock({ active, animated, minimized, onMinimized, onNavigate }: {
   const spring = animated ? { type: "spring" as const, stiffness: 420, damping: 36 } : { duration: 0 };
   const fade = (delay: number) => (animated ? { duration: 0.14, delay } : { duration: 0 });
   return (
-    // z 46: above the unsaved-changes bar (45), so the hover labels are never hidden by it (owner 2026-11-15)
-    <div className={cn("pointer-events-none fixed left-0 right-0 z-[46] flex px-4", minimized ? "justify-end" : "justify-center")} style={{ bottom: DOCK_BOTTOM }}>
+    // the chrome layer (z 30, the top bar's; pages/shell.md): under every popover (40), so a dropdown's foot is never
+    // behind the dock (design pass 2026-11-30, finding 9); the unsaved-changes bar shares the layer and comes earlier in
+    // the page, so the dock's hover labels still draw over it (owner 2026-11-15)
+    <div className={cn("pointer-events-none fixed left-0 right-0 z-[30] flex px-4", minimized ? "justify-end" : "justify-center")} style={{ bottom: DOCK_BOTTOM }}>
       <motion.div layout transition={spring} data-dock={minimized ? "min" : "open"}
         // dark glass (owner 2026-11-15): 90% #111111 keeps the icons readable over the cream footer dots
         className="pointer-events-auto border border-white/[.08] bg-bg-0/90 shadow-[0_18px_40px_rgba(0,0,0,.5)] backdrop-blur-md"

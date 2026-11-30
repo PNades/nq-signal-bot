@@ -44,6 +44,9 @@ export function loadCalendar(args: Parameters<typeof calendarUrl>[0], signal?: A
   return load<CalMonth>(calendarUrl(args), signal).then((d) => { if (!args.month) prime(calendarUrl({ ...args, month: d.month }), d); return d; });
 }
 
+/** The day panel's least height in view (px) and its gap to the window's and the dock's edges. */
+const PANEL_MIN_PX = 360, PANEL_GAP_PX = 12;
+
 // the month shown is the page's (`month`, `onMonth`), so an account switch keeps it and the page can load it ahead
 export function PnlCalendar({ account, phase = "all", plan = null, unit, animated, label, month, onMonth }: {
   account: string; phase?: string; plan?: string | null; unit: Unit; animated: boolean; label: string; month: string | null; onMonth: (ym: string) => void;
@@ -74,7 +77,31 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
     document.addEventListener("keydown", key, true);
     return () => { document.removeEventListener("pointerdown", down, true); document.removeEventListener("keydown", key, true); };
   }, [isOpen]);
+  // the day panel opens fully inside the window (design pass 2026-11-30, finding 15): sized to its trades, from the top
+  // of the calendar's visible part down to the dock line at most; if too little of the calendar is in view, the page
+  // scrolls first to make room (at once in Calm)
+  const calRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ top: number; maxH: number } | null>(null);
+  const placePanel = () => {
+    const cal = calRef.current, main = document.getElementById("cf-main");
+    if (!cal || !main) return null;
+    const m = main.getBoundingClientRect();
+    const dockPad = parseFloat(getComputedStyle(main).getPropertyValue("--dock-pad")) || 0;
+    const areaTop = m.top + PANEL_GAP_PX, areaBottom = m.bottom - Math.max(dockPad, PANEL_GAP_PX);
+    let c = cal.getBoundingClientRect();
+    const want = Math.min(PANEL_MIN_PX, c.height, areaBottom - areaTop);
+    const shown = Math.min(c.bottom, areaBottom) - Math.max(c.top, areaTop);
+    if (shown < want) {
+      // scroll by the shortfall: up the page when the calendar starts lower down, back when it ends higher up
+      const d = c.top > areaTop ? Math.min(want - shown, c.top - areaTop) : -Math.min(want - shown, areaBottom - c.bottom);
+      main.scrollBy({ top: d, behavior: animated ? "smooth" : "instant" });
+      c = { top: c.top - d, bottom: c.bottom - d } as DOMRect;
+    }
+    const top = Math.max(c.top, areaTop), bottom = Math.min(c.bottom, areaBottom);
+    return { top: Math.round(top - c.top), maxH: Math.max(PANEL_MIN_PX / 2, Math.round(bottom - top)) };
+  };
   const openDay = (date: string) => {
+    setPlace(placePanel());
     setOpen({ date, trades: null });
     getJson<{ trades: DayTrade[] }>(`/api/performance/day?${new URLSearchParams({ account, date, phase, ...(plan ? { plan } : {}) })}`).then((d) => setOpen({ date, trades: d.trades })).catch(() => {});
   };
@@ -97,7 +124,7 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
     </div>
   );
   return (
-    <div className="relative" data-cal>
+    <div ref={calRef} className="relative" data-cal>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h3 className="font-display text-[26px] leading-none text-text-1">P&amp;L calendar <span className="italic text-cream">{MONTH_NAME.format(d12(ym + "-15"))}</span></h3>
         <span className="rounded-full border border-line-strong px-2 py-0.5 font-mono text-[10px] tracking-[0.08em] text-text-2">{label}</span>
@@ -175,8 +202,12 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
       )}
       <AnimatePresence>
         {open && (
-          <motion.aside ref={panelRef} initial={animated ? { x: 40, opacity: 0 } : false} animate={{ x: 0, opacity: 1 }} exit={animated ? { x: 40, opacity: 0 } : { opacity: 0, transition: { duration: 0 } }} transition={{ duration: animated ? 0.25 : 0 }}
-            className="absolute right-0 top-0 z-40 h-full w-[min(460px,100%)] overflow-y-auto rounded-md border border-line-strong bg-bg-3 p-4 shadow-[0_24px_64px_rgba(0,0,0,.7)]" role="dialog" aria-label="Day trades" data-day-panel>
+          // enters 250 ms on the enter curve, leaves in 175 ms (≈ 70 %) on the exit curve (MASTER §7; design pass 2026-11-30)
+          <motion.aside ref={panelRef} initial={animated ? { x: 40, opacity: 0 } : false} animate={{ x: 0, opacity: 1 }}
+            exit={animated ? { x: 40, opacity: 0, transition: { duration: 0.175, ease: [0.4, 0, 1, 1] } } : { opacity: 0, transition: { duration: 0 } }}
+            transition={{ duration: animated ? 0.25 : 0, ease: [0, 0, 0.2, 1] }}
+            style={{ top: place?.top ?? 0, maxHeight: place?.maxH }}
+            className="absolute right-0 z-40 w-[min(460px,100%)] overflow-y-auto rounded-md border border-line-strong bg-bg-3 p-4 shadow-[0_24px_64px_rgba(0,0,0,.7)]" role="dialog" aria-label="Day trades" data-day-panel>
             <div className="flex items-center justify-between">
               {/* round 3: the same space between the label, the date and the "n trades" line (11 px of clear space
                   each, measured on the letters; before 3 px and 20 px) */}

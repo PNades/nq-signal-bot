@@ -25,6 +25,8 @@ export const LAYERS = [
 export type LayerId = (typeof LAYERS)[number]["id"];
 export type ChartView = "focus" | "table";
 const CHAINS: Record<"NQ" | "ES", MapName[]> = { NQ: ["QQQ", "NDXP"], ES: ["SPY", "SPX"] };
+/** Half a time label's width ("07:45" in 11-px Geist Mono is ≈ 34 px) plus 2 px: closer to the left edge, it would be cut. */
+const EDGE_LABEL_PX = 19;
 const VISIBLE_BARS = 150;     // bars in view when a card opens (the rest scrolls back to 18:00)
 const CARD_W = 300;           // the hover card's width
 const TIP_ITEMS = 8;          // objects in one hover card at most
@@ -101,12 +103,18 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
   useEffect(() => {
     const el = plot.current;
     if (!el) return;
+    // the latest bar time whose label would be cut at the left edge (onRange below keeps it current); time-axis labels:
+    // none at or left of it, the library's own format otherwise (null)
+    const edgeCut = { t: -Infinity };
+    const edgeTick = (t: Time) => (typeof t === "number" && t <= edgeCut.t ? "" : null);
     const chart = createChart(el, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--color-text-3"), fontFamily: "Geist Mono Variable, monospace", fontSize: 11, attributionLogo: true },
       grid: { vertLines: { visible: false }, horzLines: { color: css("--color-line-chart") } },
-      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.08 } },
-      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffsetPixels: RIGHT_ROOM_PX, shiftVisibleRangeOnNewBar: true },
+      // entireTextOnly: a price label that wouldn't fit whole at the top or bottom edge is left out (design pass 2026-11-30)
+      rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.08 }, entireTextOnly: true },
+      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffsetPixels: RIGHT_ROOM_PX, shiftVisibleRangeOnNewBar: true,
+        tickMarkFormatter: edgeTick },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: { color: "rgba(255,224,194,.4)", style: LineStyle.Dashed, labelBackgroundColor: css("--color-bg-3") },
@@ -118,6 +126,18 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
       handleScale: { mouseWheel: false },
     });
     const detachZoom = attachWheelZoom(chart, el);
+    // the time axis's left edge (design pass 2026-11-30, finding 30): the library draws each time label centred on its
+    // bar, so a label within half its width of the left edge was cut ("07:45" read "7:45"); those labels are left out
+    // until a scroll moves them in. The cut-off time follows every scroll and zoom (the formatter is re-applied only
+    // when it changes, which also clears the library's label cache).
+    const onRange = () => {
+      const t = chart.timeScale().coordinateToTime(EDGE_LABEL_PX);
+      const cut = typeof t === "number" ? t : -Infinity;
+      if (cut === edgeCut.t) return;
+      edgeCut.t = cut;
+      chart.applyOptions({ timeScale: { tickMarkFormatter: edgeTick } });
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(onRange);
     const series = chart.addSeries(CandlestickSeries, {
       upColor: css("--color-candle-up"), downColor: css("--color-candle-down"), borderUpColor: css("--color-candle-up"),
       borderDownColor: "#9AA8F0", wickUpColor: "rgba(239,230,210,.75)", wickDownColor: "rgba(132,148,230,.85)",
@@ -156,7 +176,7 @@ export function MainChart({ half, inst, off, clock, limit, trade, layers, onLaye
     const onFs = () => setFull(document.fullscreenElement === box.current);
     document.addEventListener("fullscreenchange", onFs);
     // let go of the chart before removing it: its last crosshair event must not reach a removed chart
-    return () => { api.current = null; detachZoom(); cancelAnimationFrame(raf); chart.unsubscribeCrosshairMove(onMoveFrame); mo.disconnect(); document.removeEventListener("fullscreenchange", onFs); chart.remove(); };
+    return () => { api.current = null; detachZoom(); chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange); cancelAnimationFrame(raf); chart.unsubscribeCrosshairMove(onMoveFrame); mo.disconnect(); document.removeEventListener("fullscreenchange", onFs); chart.remove(); };
   }, []);
 
   // bars: the whole set on an instrument or card change, one bar at a time while the replay steps on

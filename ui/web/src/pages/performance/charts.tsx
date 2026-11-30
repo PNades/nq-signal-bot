@@ -31,7 +31,10 @@ function baseChart(el: HTMLElement): IChartApi {
     autoSize: true,
     layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--color-text-3"), fontFamily: "Geist Mono Variable, monospace", fontSize: 11, attributionLogo: true },
     grid: { vertLines: { visible: false }, horzLines: { color: css("--color-line-chart") } },
-    rightPriceScale: { borderVisible: false },
+    // entireTextOnly: a price label that wouldn't fit whole at the top or bottom edge is left out ("−$4,000.00" was cut in
+    // half by the time axis; design pass 2026-11-30). The time axis needs nothing: with scrolling and scaling off, the
+    // library keeps its edge labels inside.
+    rightPriceScale: { borderVisible: false, entireTextOnly: true },
     timeScale: { borderVisible: false },
     crosshair: {
       mode: CrosshairMode.Magnet,

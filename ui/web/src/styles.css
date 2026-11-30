@@ -137,8 +137,11 @@ textarea:focus-visible { outline: none; }
 [data-effects="full"] button:not(:disabled):active { transform: scale(.98); }
 button { transition: color var(--d-fast) var(--ease-standard), background-color var(--d-fast) var(--ease-standard), border-color var(--d-fast) var(--ease-standard), transform var(--d-instant) var(--ease-standard); }
 [data-effects="calm"] * { transition-duration: 0ms !important; }
+/* Calm is still (design pass 2026-11-30, finding 14): no CSS animation runs (spinners, pings, pulses stand still); and
+   under the OS's reduced motion an animation plays once, not forever (a 1-ms infinite spinner or ping strobed) */
+[data-effects="calm"] *, [data-effects="calm"] *::before, [data-effects="calm"] *::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
 /* fields whose surroundings already show focus (the open command palette's search field): no cream box, the caret
    and the palette itself are the cue (owner 2026-11-15). Unlayered, so it beats the global :focus-visible rule. */
@@ -191,8 +194,10 @@ button { transition: color var(--d-fast) var(--ease-standard), background-color 
 }
 
 
-/* Border Beam Panel (21st.dev 23408): its CSS, moved out of an inline <style> (CSP); fed by variables on .mk-beam */
-.mk-beam .mk-beam-ring, .mk-beam .mk-beam-glow { position: absolute; inset: -1px; border-radius: var(--mk-beam-radius, 8px); pointer-events: none; background: var(--mk-beam-bg); }
+/* Border Beam Panel (21st.dev 23408): its CSS, moved out of an inline <style> (CSP); fed by variables on .mk-beam. The
+   gradient sits on a square spinner inside the ring and glow, turned by a compositor animation (design pass 2026-11-30) */
+.mk-beam .mk-beam-ring, .mk-beam .mk-beam-glow { position: absolute; inset: -1px; border-radius: var(--mk-beam-radius, 8px); pointer-events: none; overflow: hidden; }
+.mk-beam .mk-beam-spin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); will-change: transform; }
 .mk-beam .mk-beam-ring { padding: var(--mk-beam-pad, 1.5px); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; }
 .mk-beam .mk-beam-glow { filter: blur(14px); opacity: .28; z-index: -1; }
 

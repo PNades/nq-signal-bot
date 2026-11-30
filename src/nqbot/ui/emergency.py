@@ -31,19 +31,33 @@ def _notice(kind: str, title: str, text: str) -> str:
     return f'<div class="notice {kind}" role="{"alert" if kind == "crit" else "status"}"><strong>{html.escape(title)}</strong>{html.escape(text)}</div>'
 
 
+def can_trade(a: dict[str, Any]) -> bool:
+    """An account the bot can trade on: saved (not a draft), switched on (`active`) and not archived (passed, failed or
+    closed). Only these are listed (design pass 2026-11-30, finding 27: archived accounts never show as live)."""
+    return not a.get("draft") and a.get("active", True) is not False and not a.get("archived")
+
+
 def _accounts_table(accounts: list[dict[str, Any]], ssd_found: bool) -> str:
     if not ssd_found:
         return "<p>Accounts can't be read: the SSD isn't found. KILL and FLATTEN ALL still act on every account.</p>"
     if not accounts:
         return "<p>No accounts saved yet.</p>"
+    trading = [a for a in accounts if can_trade(a)]
+    n_archived = sum(1 for a in accounts if a.get("archived"))
+    n_other = len(accounts) - len(trading) - n_archived
+    left_out = [f"{n} {word}" for n, word in ((n_archived, "archived"), (n_other, "draft or switched-off")) if n]
+    note = (f"<p class='note'>Not listed: {' and '.join(left_out)} account{'s' if len(accounts) - len(trading) != 1 else ''} "
+            "(they don't trade).</p>") if left_out else ""
+    if not trading:
+        return f"<p>No account trades now.</p>{note}"
     rows = "".join(
         "<tr>" + "".join(f"<td>{html.escape(str(a.get(k, '')))}</td>" for k in ("name", "firm", "phase")) +
-        f"<td>{'draft (not trading)' if a.get('draft') else ('demo' if a.get('demo') else 'live')}</td>"
+        f"<td>{'demo' if a.get('demo') else 'live'}</td>"
         f"<td>{html.escape(str(a.get('state', 'no engine: not trading')))}</td></tr>"
-        for a in accounts
+        for a in trading
     )
     return ("<table><thead><tr><th scope='col'>Account</th><th scope='col'>Firm</th><th scope='col'>Phase</th>"
-            f"<th scope='col'>Kind</th><th scope='col'>State</th></tr></thead><tbody>{rows}</tbody></table>")
+            f"<th scope='col'>Kind</th><th scope='col'>State</th></tr></thead><tbody>{rows}</tbody></table>{note}")
 
 
 def render(status: dict[str, Any], token: str, *, reason: str | None = None, result: dict[str, Any] | None = None,

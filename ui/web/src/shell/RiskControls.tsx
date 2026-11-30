@@ -39,8 +39,10 @@ export function RiskControls({ onResult, killOpen, setKillOpen, engineHere, acco
     onResult(r);
   };
   return (
-    // ml-2.5: KILL and FLAT ALL read as their own group, apart from the bell, Ctrl K and Effects (owner 2026-11-15)
-    <div className="ml-2.5 flex shrink-0 items-center gap-2" data-risk-controls>
+    // ml-2.5: KILL and FLAT ALL read as their own group, apart from the bell, Ctrl K and Effects (owner 2026-11-15).
+    // pointer-events-auto: an open dialog turns the page's pointer events off (Radix); KILL and FLAT ALL keep theirs, so
+    // their first click works with any dialog open (pages/shell.md, design pass 2026-11-30)
+    <div className="pointer-events-auto ml-2.5 flex shrink-0 items-center gap-2" data-risk-controls>
       <button type="button" onClick={() => setKillOpen(true)} disabled={busy !== null} aria-haspopup="dialog" data-risk-live
         data-hint={`KILL (asks once; Enter confirms): ${ACTION_TEXT.kill}`}
         className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm border border-crit/70 bg-transparent px-3 text-[13px] font-semibold tracking-[0.04em] text-crit hover:bg-crit/10">
