@@ -131,6 +131,48 @@ const SUM_VALUE = "m-0 mt-[5px] flex items-baseline gap-1.5 font-mono text-[20px
 const SUM_NOTE = "m-0 mt-[7px] text-[12px] leading-4 text-text-3";
 const STOP_NOTE = "m-0 mt-1.5 text-[12px] leading-4 text-text-3";
 
+// The "fill in / fix" message (owner 2026-12-01): the fields to fix by their on-screen names, in the form's order, each
+// a link to its field; "missing" = the field (or the nested value an issue points at) is empty
+const FIELD_ORDER = GROUPS.flatMap((g) => g.fields.map((f) => f.key));
+const FIELD_LABEL: Record<string, string> = Object.fromEntries(GROUPS.flatMap((g) => g.fields.map((f) => [f.key, f.label])));
+interface ToFix { key: string; label: string; missing: boolean; messages: string[] }
+function valueAt(acc: Acc, path: string): unknown {
+  let v: unknown = acc;
+  for (const part of path.split(".")) v = v != null && typeof v === "object" ? (v as Record<string, unknown>)[part] : undefined;
+  return v;
+}
+function fieldsToFix(errors: FieldIssue[], acc: Acc): { list: ToFix[]; other: string[] } {
+  const byKey = new Map<string, ToFix>();
+  const other: string[] = [];
+  for (const i of errors) {
+    const key = i.field.split(".")[0];
+    if (!(key in FIELD_LABEL)) { other.push(i.message); continue; }
+    const v = valueAt(acc, i.field);
+    const item = byKey.get(key) ?? { key, label: FIELD_LABEL[key], missing: true, messages: [] };
+    item.missing &&= v == null || v === "";
+    item.messages.push(i.message);
+    byKey.set(key, item);
+  }
+  return { list: [...byKey.values()].sort((a, b) => FIELD_ORDER.indexOf(a.key) - FIELD_ORDER.indexOf(b.key)), other };
+}
+const nFields = (n: number) => `${n} field${n === 1 ? "" : "s"}`;
+
+/** "Fill in 3 fields: Firm, Start balance, Webhook variable" (and "fix N fields: …" for values that are wrong, not
+ *  empty); each name is a link that scrolls to its field and focuses it */
+function FixTitle({ list, go }: { list: ToFix[]; go: (key: string) => void }) {
+  const fill = list.filter((x) => x.missing), fix = list.filter((x) => !x.missing);
+  const names = (xs: ToFix[]) => xs.map((x, k) => (
+    <span key={x.key}>{k > 0 && ", "}<button type="button" data-field-link={x.key} onClick={() => go(x.key)}
+      className="font-semibold text-text-1 underline decoration-crit/70 underline-offset-[3px] hover:decoration-crit">{x.label}</button></span>
+  ));
+  if (!list.length) return <>Fix the account before saving</>;
+  return (<>
+    {fill.length > 0 && <>Fill in {nFields(fill.length)}: {names(fill)}</>}
+    {fill.length > 0 && fix.length > 0 && "; "}
+    {fix.length > 0 && <>{fill.length > 0 ? "fix" : "Fix"} {nFields(fix.length)}: {names(fix)}</>}
+  </>);
+}
+
 function StopRow({ label, v, note }: { label: string; v: Record<string, number | null>; note: string }) {
   return (
     <div>
@@ -177,7 +219,8 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
   const [presetForm, setPresetForm] = useState({ label: "", firm: "", stage: "evaluation" });
   const [presetIssues, setPresetIssues] = useState<string | null>(null);
   const [deleteTyped, setDeleteTyped] = useState("");
-  const errorSummary = useRef<HTMLDivElement>(null);
+  // the "fill in / fix" message: shown by a click on Add account (or Save) while fields need fixing, until none do
+  const [fixShown, setFixShown] = useState(false);
 
   const changed = useMemo(() => {
     const base = original ?? blank;
@@ -198,6 +241,25 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
   const patch = useCallback((p: Acc) => setAcc((a) => ({ ...a, ...p })), []);
   const issuesOf = (key: string) => (report?.issues ?? []).filter((i) => i.field === key || i.field.startsWith(`${key}.`));
   const errors = (report?.issues ?? []).filter((i) => i.level === "error");
+  const toFix = fieldsToFix(errors, acc);
+  const flagged = new Set(fixShown ? toFix.list.map((x) => x.key) : []);
+  useEffect(() => { if (errors.length === 0) setFixShown(false); }, [errors.length]);
+  // a field named in the message: scrolled into view when it isn't clear of the top and of the save bar, then focused
+  const goToField = (key: string) => {
+    const box = document.querySelector<HTMLElement>(`[data-field="fld-${key}"]`);
+    if (!box) return;
+    const el = box.querySelector<HTMLElement>("input, button, [tabindex]");
+    const r = box.getBoundingClientRect();
+    const main = document.getElementById("cf-main")?.getBoundingClientRect();
+    const barTop = document.querySelector("[data-unsaved]")?.getBoundingClientRect().top ?? innerHeight;
+    if (r.top < (main?.top ?? 0) + 16 || r.bottom > barTop - 16) box.scrollIntoView({ block: "center", behavior: animated ? "smooth" : "auto" });
+    el?.focus({ preventScroll: true });
+  };
+  // Add account (or Save) while fields need fixing: the message, and the first of them focused
+  const showFix = (list: ToFix[]) => {
+    setFixShown(true);
+    if (list.length) requestAnimationFrame(() => goToField(list[0].key));
+  };
 
   const fillPreset = (id: string) => {
     const p = data.presets.find((x) => x.id === id);
@@ -222,10 +284,10 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
       if (e instanceof ApiError && e.status === 428) { setEffect((e.body as { effect: RiskEffect }).effect); }
       else if (e instanceof ApiError && e.status === 409) { setSaveError("The file changed since this page loaded it: reloading"); await reload(); }
       else if (e instanceof ApiError && e.status === 422) {
+        // the server found what the live check hadn't yet (Add account clicked right after a change)
         const issues = ((e.body as { issues?: FieldIssue[] }).issues) ?? [];
         setReport((r) => ({ derived: r?.derived ?? null, issues, ok: false }));
-        setSaveError("Fix the marked fields first");
-        requestAnimationFrame(() => errorSummary.current?.focus());
+        showFix(fieldsToFix(issues.filter((i) => i.level === "error"), account).list);
       } else setSaveError(e instanceof Error ? e.message : String(e));
     } finally { setSaving(false); }
   };
@@ -293,14 +355,28 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
         <p className="mt-1.5 text-[16px] leading-6 text-text-2">{acc.draft ? "Pre-filled from its §6.7 preset. Check every field against the firm's site, then save it as checked." : "Every field is editable; checks run as you type."}</p>
       </header>
 
+      {/* the save's messages unfold and fold like the banners (owner 2026-12-01): the space glides open (250 ms, ease-out)
+          while the box fades in, and the box fades out before the space glides shut; Calm: at once. The wrapper's -24 px
+          cancels the column's gap while nothing shows; the box's own 24 px stand in for it while it does. */}
+      <AutoHeight footerFade={false} className="-mt-6">
+        <AnimatePresence initial={false}>
+          {fixShown && (toFix.list.length > 0 || toFix.other.length > 0) && (
+            <motion.div key="fix" className="pt-6" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tw(T.bannerFade, animated, EASE.enter) }}
+              exit={{ opacity: 0, transition: tw(T.bannerOutFade, animated, EASE.exit) }}>
+              {/* a side bar on a square box, like the banners (finding 42: the bar sat on a rounded box) */}
+              <div className="border-l-2 border-crit bg-crit/10 px-4 py-3 text-[13.5px]" role="alert" data-save-alert>
+                <div className="font-semibold text-text-1" data-save-alert-title><FixTitle list={toFix.list} go={goToField} /></div>
+                <ul className="m-0 mt-1.5 list-none p-0 text-[13px] leading-5 text-text-2">
+                  {[...toFix.list.flatMap((x) => x.messages), ...toFix.other].map((m, k) => <li key={k}>{m}</li>)}
+                </ul>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </AutoHeight>
       {saveError && (
-        <div ref={errorSummary} tabIndex={-1}
-          // a side bar on a square box, like the banners (finding 42: the bar sat on a rounded box)
-          className="border-l-2 border-crit bg-crit/10 px-4 py-3 text-[13.5px] outline-none" role="alert">
+        <div className="border-l-2 border-crit bg-crit/10 px-4 py-3 text-[13.5px]" role="alert">
           <div className="font-semibold text-text-1">{saveError}</div>
-          {errors.length > 0 && <ul className="m-0 mt-1.5 list-none p-0">{errors.map((i, k) => (
-            <li key={k}><a href={`#fld-${i.field}`} className="text-crit underline underline-offset-2" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>(`[data-field="fld-${i.field}"] input, [data-field="fld-${i.field}"] button`)?.focus(); }}>{i.message}</a></li>
-          ))}</ul>}
         </div>
       )}
 
@@ -318,7 +394,7 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
               <h2 id={`grp-${g.id}`} className="m-0 t-h2 text-text-1">{g.title} <span className="italic text-cream">{g.titleItalic}</span></h2>
               <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
                 {g.fields.filter((f) => !f.when || f.when(acc)).map((f) => (
-                  <Field key={f.key} label={f.label} htmlFor={`fld-${f.key}`} unit={SUFFIXED.has(f.kind) ? undefined : f.unit} help={f.help} issues={issuesOf(f.key)} wide={f.wide}>
+                  <Field key={f.key} label={f.label} htmlFor={`fld-${f.key}`} unit={SUFFIXED.has(f.kind) ? undefined : f.unit} help={f.help} issues={issuesOf(f.key)} wide={f.wide} flagged={flagged.has(f.key)}>
                     {f.kind === "divisor" ? <DivisorField acc={acc} original={original} set={patch} animated={animated} />
                       : f.kind === "tiers" ? <TiersField acc={acc} set={set} />
                       : f.kind === "after" ? <AfterFirstField acc={acc} set={set} animated={animated} />
@@ -393,10 +469,10 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
       <UnsavedChanges open={dirty || acc.draft === true} count={changed.length}
         idleLabel="Draft: check every field, then save it as checked" saving={saving} error={null} animated={animated}
         blocked={errors.length ? `${errors.length} field${errors.length === 1 ? "" : "s"} to fix before saving` : null}
-        saveLabel={isNew ? "Add account" : acc.draft ? "Save as checked" : "Save"} onSave={() => save()}
+        saveLabel={isNew ? "Add account" : acc.draft ? "Save as checked" : "Save"} onSave={() => save()} onBlockedSave={() => showFix(toFix.list)}
         // Reset: undo every change and stay; Discard: undo every change and close (a new account: nothing is created)
-        onReset={() => { setAcc(original ?? blank); setSaveError(null); }}
-        onDiscard={() => { setAcc(original ?? blank); setSaveError(null); onClose(); }}
+        onReset={() => { setAcc(original ?? blank); setSaveError(null); setFixShown(false); }}
+        onDiscard={() => { setAcc(original ?? blank); setSaveError(null); setFixShown(false); onClose(); }}
         note="applies between trades only" />
 
       <Dialog open={effect !== null} onOpenChange={(v) => { if (!v) { setEffect(null); setTyped(""); } }} busy={saving}

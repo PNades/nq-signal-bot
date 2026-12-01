@@ -140,11 +140,11 @@ export function TickerTape({ items, calm, note }: { items: TapeItem[]; calm: boo
 // The dock's footprint from the bottom edge (bottom offset + height) plus air: every page gets this much bottom padding
 // so nothing stays behind the dock when scrolled to the bottom (owner 2026-11-15)
 const DOCK_BOTTOM = 16, DOCK_H = 64, DOCK_MIN_D = 44, DOCK_AIR = 16;
-// Where floating bars (the unsaved-changes bar) sit: above the open dock with the same 16 px of air the dock has below
-// it (owner 2026-11-30: closer than the 38 px that kept clear of the dock's hover labels; the labels draw over the bar,
-// and the bar may cover the page), or near the bottom edge while the dock is minimized (the circle is in the corner,
-// the date block in the other) or absent. It glides between the two on the dock's own spring (unsaved-changes.tsx).
-const BAR_GAP = DOCK_BOTTOM, DOCK_BORDER = 1;
+// Where floating bars (the unsaved-changes bar) sit: 8 px above the open dock's border at every window size and zoom
+// (owner 2026-12-01; was 16, before that 38 to keep clear of the dock's hover labels: the labels draw over the bar, and
+// the bar may cover the page), or near the bottom edge while the dock is minimized (the circle is in the corner, the
+// date block in the other) or absent. It glides between the two on the dock's own spring (unsaved-changes.tsx).
+const BAR_GAP = 8, DOCK_BORDER = 1;
 export const BAR_BOTTOM = { open: DOCK_BOTTOM + DOCK_H + 2 * DOCK_BORDER + BAR_GAP, low: DOCK_BOTTOM } as const;
 export interface DockLayout { /** the bar's bottom offset in px for the current dock state */ barBottom: number }
 const DockLayoutContext = createContext<DockLayout>({ barBottom: BAR_BOTTOM.low });

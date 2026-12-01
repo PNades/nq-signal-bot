@@ -1447,6 +1447,16 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   answered state and the append of a new answer). The record of the touches the preview cards showed comes from the
   preview round's card files (`preview_touches`), not from the answers, so they stay excluded from every real round:
   9,446 touches before and after, identical (test `test_deleting_preview_answers_keeps_their_touches_excluded`).
+- **Q-bar-gap-missing (owner 2026-12-01; built 2026-12-01 on the synthetic panel, waiting for the owner's review;
+  `docs/design/bar_gap_missing.md`):** (1) the unsaved-changes bar sits 8 px above the open dock's border at every
+  window size and zoom (`BAR_GAP` 8; 97c0cda measured 16 px at every size and zoom, the owner's window included; a tab
+  opened before a restart keeps the old build's 38 px until reloaded), still following the dock on its spring.
+  (2) the account form's save message names the fields to fix by their on-screen names in the form's order ("Fill in
+  N fields: …" for empty ones, "fix N fields: …" for wrong values), each a link that scrolls to its field and focuses it,
+  with each fix in plain words below; the named fields are outlined; Add account clicked while fields need fixing shows
+  it and focuses the first (the button keeps its dimmed look, `aria-disabled`; Settings' Save stays disabled); it
+  unfolds and folds like the banners (`AutoHeight` 250 ms; fades 220 / 160 ms) and closes once nothing needs fixing.
+  Calm: at once. Second synthetic panel on port 8735 for the owner's look at Performance (scratch, stopped by its PID).
 - **Q-editor-smoothness (owner 2026-11-30; built 2026-11-30 on the synthetic panel, waiting for the owner's review;
   `docs/design/editor_smoothness.md`):** (1) the account editor's Live summary note ("The last numbers that parsed …")
   unfolds and folds like a banner (`AutoHeight`, 250 ms ease-out; fade in with the glide, fade out before the fold) and

@@ -35,6 +35,9 @@ export interface UnsavedChangesProps {
   idleLabel?: string;
   /** the Reset button's label where there is no separate Discard (Settings: "Discard") */
   resetLabel?: string;
+  /** given: while saving is blocked, Save keeps its dimmed look but a click calls this (the account form shows what's
+   *  missing and focuses the first field; owner 2026-12-01); without it, a blocked Save is disabled */
+  onBlockedSave?: () => void;
 }
 
 /** True inside a page that is leaving (main.tsx sets it per page view): its bar leaves with it. */
@@ -82,7 +85,7 @@ export function UnsavedBarHost() {
   return <AnimatePresence>{open && e && <Bar key="bar" {...e.props} barBottom={barBottom} />}</AnimatePresence>;
 }
 
-function Bar({ count, saving, error, blocked, onSave, onReset, onDiscard, saveLabel = "Save", animated = true, note, idleLabel, resetLabel, barBottom }: UnsavedChangesProps & { barBottom: number }) {
+function Bar({ count, saving, error, blocked, onSave, onReset, onDiscard, saveLabel = "Save", animated = true, note, idleLabel, resetLabel, onBlockedSave, barBottom }: UnsavedChangesProps & { barBottom: number }) {
   const present = useIsPresent();
   const label = error ? error : saving ? "Saving…" : blocked ? blocked : count === 0 && idleLabel ? idleLabel : `${count} unsaved change${count === 1 ? "" : "s"}`;
   const Icon = error ? CircleAlert : saving ? LoaderCircle : blocked ? TriangleAlert : count ? TriangleAlert : CircleCheck;
@@ -181,8 +184,10 @@ function Bar({ count, saving, error, blocked, onSave, onReset, onDiscard, saveLa
                 data-hint="Undo every unsaved change and close the editor"
                 className="h-8 rounded-full px-3 text-[13px] text-text-2 underline-offset-4 hover:text-text-1 hover:underline disabled:opacity-45">Discard and close</button>
             )}
-            <button type="button" onClick={onSave} disabled={saving || !!blocked} data-save style={btnFade}
-              className="h-8 rounded-full bg-cream px-4 text-[13px] font-semibold text-[#081a1b] hover:bg-[#fff0e0] disabled:cursor-not-allowed disabled:opacity-45">{saveLabel}</button>
+            {/* blocked with onBlockedSave: the same dimmed look (aria-disabled, not disabled), but the click says why */}
+            <button type="button" onClick={blocked && onBlockedSave ? onBlockedSave : onSave} disabled={saving || (!!blocked && !onBlockedSave)}
+              aria-disabled={blocked && onBlockedSave ? true : undefined} data-save style={btnFade}
+              className="h-8 rounded-full bg-cream px-4 text-[13px] font-semibold text-[#081a1b] hover:bg-[#fff0e0] disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:opacity-45 aria-disabled:hover:bg-cream">{saveLabel}</button>
           </span>
         </div>
       </div>

@@ -101,7 +101,8 @@ def test_derived_checks_name_their_field(base):
 
 def test_the_form_shows_the_messages_as_they_are():
     form = (SRC / "pages" / "accounts" / "AccountForm.tsx").read_text(encoding="utf-8")
-    assert ">{i.message}</a>" in form and "{i.field}: {i.message}" not in form
+    # each message as it is, under the "fill in / fix" title (owner 2026-12-01: the field names are the links now)
+    assert ".map((m, k) => <li key={k}>{m}</li>)" in form and "{i.field}: {i.message}" not in form
 
 
 def test_stale_note_folds_and_the_dimming_fades():
@@ -121,5 +122,5 @@ def test_bar_crossfades_its_state_and_follows_the_dock():
     assert 'box.animate([{ width: `${from}px` }, { width: `${next}px` }], { duration: FOLD_S * 1000, easing: cssEase(FOLD_EASE) });' in bar
     assert "el.animate([{ transform: `translateX(${a - b + now}px)` }, { transform: \"translateX(0)\" }]" in bar
     shell = (SRC / "shell" / "Shell.tsx").read_text(encoding="utf-8")
-    assert "const BAR_GAP = DOCK_BOTTOM, DOCK_BORDER = 1;" in shell
+    assert "const BAR_GAP = 8, DOCK_BORDER = 1;" in shell   # 8 px since 2026-12-01 (tests/test_ui_bar_gap_missing.py)
     assert "open: DOCK_BOTTOM + DOCK_H + 2 * DOCK_BORDER + BAR_GAP" in shell and "DOCK_LABEL_ZONE" not in shell

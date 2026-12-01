@@ -18,8 +18,9 @@ import { spring } from "@/lib/motion";
 
 export interface FieldIssue { field: string; level: "error" | "warning" | "info"; message: string }
 
-export function Field({ label, htmlFor, unit, help, issues = [], children, className, wide = false }: {
+export function Field({ label, htmlFor, unit, help, issues = [], children, className, wide = false, flagged = false }: {
   label: ReactNode; htmlFor?: string; unit?: string; help?: ReactNode; issues?: FieldIssue[]; children: ReactNode; className?: string; wide?: boolean;
+  /** named in the form's "fill in / fix" message: outlined until it's fixed (owner 2026-12-01) */ flagged?: boolean;
 }) {
   const id = useId();
   const err = issues.find((i) => i.level === "error");
@@ -27,7 +28,9 @@ export function Field({ label, htmlFor, unit, help, issues = [], children, class
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", wide && "sm:col-span-2", className)} data-field={htmlFor}>
       <label htmlFor={htmlFor} className="text-[12.5px] font-medium leading-4 text-text-2">{label}{unit && <span className="ml-1 font-mono text-[12px] text-text-3">{unit}</span>}</label>
-      <div aria-describedby={err || warn || help ? id : undefined}>{children}</div>
+      {/* the outline fades in and out with the message (Calm: at once, the app's transition rule) */}
+      <div aria-describedby={err || warn || help ? id : undefined} data-flagged={flagged || undefined}
+        className={cn("rounded-sm outline outline-2 outline-offset-2 transition-[outline-color] duration-200", flagged ? "outline-crit/70" : "outline-transparent")}>{children}</div>
       {err ? <p id={id} className="m-0 flex items-start gap-1.5 text-[12px] leading-4 text-crit"><CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{err.message}</p>
         : warn ? <p id={id} className="m-0 flex items-start gap-1.5 text-[12px] leading-4 text-warn"><TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{warn.message}</p>
         : help ? <p id={id} className="m-0 text-[12px] leading-4 text-text-3">{help}</p> : null}
