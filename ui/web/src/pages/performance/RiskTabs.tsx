@@ -22,7 +22,7 @@ import { ChartHeader, Legend, LifecycleChart, type LifeSeries, type Marker, type
 import { AccountPanels, PlanPanels } from "./mcpanels";
 import { ComparePlans, FeesMissing, ReplayStrip, StatGrid, type StatCell, type Variant } from "./summaries";
 import type { AcctFan, DdAccount, DdPlans, LifeEvent, McAccount, McPlans, PlanBrief, Range } from "./types";
-import { DUR, enter, exit } from "@/lib/motion";
+import { T, tw } from "@/lib/motion";
 
 const fmtDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const fmtShort = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -104,7 +104,7 @@ export function RiskTab({ tab, realMode, account, note = null, range, planId, ho
   return (
     <div className="relative min-h-[560px]" data-risk-tab={tab}>
       <AnimatePresence initial={false} mode="popLayout">
-        <motion.div key={`${key}:${note ? 1 : 0}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: exit(DUR.base, animated) }} transition={enter(DUR.base, animated)}>
+        <motion.div key={`${key}:${note ? 1 : 0}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={tw(T.panel, animated, "easeOut")}>
           {/* the "All accounts" note crossfades with the view it belongs to (owner 2026-11-16) */}
           {note && <p className="mb-2 rounded-sm border border-info/30 bg-info/[.07] px-3 py-1.5 font-mono text-[12px] text-text-2" data-account-note>{note}</p>}
           {body}

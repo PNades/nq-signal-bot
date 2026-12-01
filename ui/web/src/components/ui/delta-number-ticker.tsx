@@ -6,7 +6,7 @@
 
 import * as React from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-import { DUR, EASE as M, EXIT_SHARE, cssEase } from "@/lib/motion";
+import { EASE as M, T, cssEase } from "@/lib/motion";
 
 type DivProps = React.ComponentProps<"div">;
 export type DeltaDirection = "up" | "down";
@@ -27,12 +27,12 @@ type Formatter = { text: (value: number) => string; parts: ((value: number) => I
 type ChipState = { id: number; basis: number; abs: string | null; pct: string | null; trend: DeltaTrend; direction: DeltaDirection; from: string; leaving: boolean; animate: boolean };
 type GhostState = { id: number; text: string; out: boolean };
 
-// MASTER §7 curves (lib/motion.ts): the roll on the emphasized curve, leaving digits on the exit curve, the chip's
-// flight on the standard one
-const EASE = cssEase(M.emphasized);
+// curves and times (lib/motion.ts): the roll, leaving digits, the chip's flight; the plain fades on the browser's
+// ease-out / ease-in
+const EASE = cssEase(M.show);
 const EASE_IN = cssEase(M.exit);
-const EASE_FLIGHT = cssEase(M.standard);
-const FADE_MS = DUR.fast * 1000, NUMBER_MS = DUR.number * 1000;
+const EASE_FLIGHT = cssEase(M.flight);
+const FADE_MS = T.numFade * 1000, FLIGHT_MS = T.numFlight * 1000, GHOST_OUT_MS = T.numGhostOut * 1000;
 const STRIP = [..."01234567890123456789"];
 const TONE: { [trend in DeltaTrend]: string } = {
   good: "bg-chart-2/15 text-[color:color-mix(in_oklab,var(--color-chart-2)_75%,var(--color-foreground))]",
@@ -198,7 +198,7 @@ function Chip({ chip, reduced, valueRef, onGone }: ChipProps) {
   React.useLayoutEffect(() => {
     const node = ref.current;
     if (!node || !chip.animate || typeof node.animate !== "function") return;
-    if (reduced) { const fade = node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: cssEase(M.enter) }); return () => fade.cancel(); }
+    if (reduced) { const fade = node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-out" }); return () => fade.cancel(); }
     const to = node.getBoundingClientRect();
     const from = valueRef.current ? valueRef.current.getBoundingClientRect() : to;
     const dx = from.left - to.left, dy = from.bottom + 6 - to.top;
@@ -210,7 +210,7 @@ function Chip({ chip, reduced, valueRef, onGone }: ChipProps) {
         { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 6}px) scale(1.02)`, opacity: 1, boxShadow: lift, offset: 0.55 },
         { transform: "translate(0px, 0px) scale(1)", opacity: 1, boxShadow: rest },
       ],
-      { duration: NUMBER_MS, easing: EASE_FLIGHT },
+      { duration: FLIGHT_MS, easing: EASE_FLIGHT },
     );
     animation.onfinish = () => setState("settled");
     return () => animation.cancel();
@@ -244,7 +244,7 @@ function Ghost({ ghost, reduced, onGone }: { ghost: GhostState; reduced: boolean
     const node = ref.current;
     if (!node || typeof node.animate !== "function") return;
     const animation = reduced
-      ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: cssEase(M.enter) })
+      ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-out" })
       : node.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "translateY(0px)" }], { duration: 300, delay: 120, easing: EASE, fill: "backwards" });
     return () => animation.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -253,7 +253,7 @@ function Ghost({ ghost, reduced, onGone }: { ghost: GhostState; reduced: boolean
     if (!ghost.out) return;
     const node = ref.current;
     if (!node || typeof node.animate !== "function") { onGone(ghost.id); return; }
-    const animation = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced ? FADE_MS * EXIT_SHARE : NUMBER_MS * EXIT_SHARE, easing: EASE_IN, fill: "forwards" });
+    const animation = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced ? FADE_MS : GHOST_OUT_MS, easing: "ease-in", fill: "forwards" });
     animation.onfinish = () => onGone(ghost.id);
     return () => animation.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps

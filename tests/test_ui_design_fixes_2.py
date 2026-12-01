@@ -24,14 +24,8 @@ def test_flat_all_has_one_name_everywhere():
     assert "**FLAT ALL**" in (SRC.parents[2] / "docs" / "SPEC.md").read_text(encoding="utf-8")
 
 
-def test_page_changes_start_after_the_first_frame():
-    # finding 3: the entering page paints its starting point first; both clocks start after that frame
-    pm = read("shell/PageMotion.tsx")
-    assert "function afterNextPaint(fn: () => void)" in pm and pm.count("afterNextPaint(() =>") == 2
-    assert "usePresence()" in pm and "safeToRemove?.()" in pm
-    assert 'el.style.transform = ""' in pm, "no transform may stay behind (it would capture the pages' fixed bars)"
-    main = read("main.tsx")
-    assert main.count("<PageMotion key=") == 3 and "<motion.div key=" not in main
+# finding 3 (PageMotion, a frame-paced page change) was taken back by the follow-up of 2026-11-30 (owner: b724fe9's page
+# change; it also drew the leaving page 15 px to the side and held the footer): tests/test_ui_followup_motion.py
 
 
 def test_price_axis_tags_never_cover_tick_labels():
@@ -49,9 +43,8 @@ def test_one_page_column_and_one_header():
     assert "<PageHeader page={pageById(\"performance\")}" in perf and "useState(() => (animated ? scrambleAt(text, 0) : text))" in perf
 
 
-def test_the_switcher_never_moves_with_the_breadcrumb():
-    shell = read("shell/Shell.tsx")
-    assert "PAGES.map((p) => <span key={p.id} className=\"invisible col-start-1 row-start-1 whitespace-nowrap\"" in shell
+# finding 12 (a fixed slot for the breadcrumb) was replaced by the follow-up of 2026-11-30 (owner: the switcher right after
+# the breadcrumb, gliding when the name changes length): tests/test_ui_followup_motion.py
 
 
 def test_text_sizes_follow_the_scale():
@@ -101,9 +94,7 @@ def test_focus_dateblock_cursor_contrast():
     assert ".hwf-brand span { opacity: .55; }" in css and "p, li, dd, figcaption { text-wrap: pretty; }" in css
 
 
-def test_popups_grow_from_their_trigger():
-    assert "originX: pos ? `${pos.ox}px` : 0.5, originY: pos?.oy ?? 0" in read("components/ui/info-tip.tsx")
-    assert "originX: 1, originY: 0" in read("shell/NotificationBell.tsx")
+# finding 38 (popup origins) was taken back by the follow-up of 2026-11-30 (owner: b724fe9's motion everywhere)
 
 
 def test_form_buttons_summary_key_and_error_boxes():

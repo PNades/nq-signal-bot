@@ -13,7 +13,7 @@ import { Banner } from "@/components/ui/banner";
 import { BANNER_INFO_MS, dismiss, useNotes, type Note } from "@/lib/notify";
 import { etClock } from "@/lib/format";
 import { GLIDE_S, glideEase } from "@/lib/glide";
-import { DUR, EXIT_SHARE, FOLD_EASE, enter, exit } from "@/lib/motion";
+import { EASE, T } from "@/lib/motion";
 
 function InfoTimer({ id, paused }: { id: string; paused: boolean }) {
   const left = useRef(BANNER_INFO_MS);
@@ -50,7 +50,7 @@ function BannerRow({ n, animated, fold }: { n: Note; animated: boolean; fold: bo
       animate={overlay ? (h === null ? { height: 0 } : { height: h, transition: { duration: GLIDE_S, ease: glideEase } })
         : home
         ? { opacity: 1, height: "auto", transition: { duration: moves ? GLIDE_S : 0, ease: glideEase } }
-        : { opacity: 1, height: "auto", transition: { height: { duration: moves ? GLIDE_S : 0, ease: glideEase }, opacity: moves ? enter(DUR.base) : { duration: 0 } } }}
+        : { opacity: 1, height: "auto", transition: { height: { duration: moves ? GLIDE_S : 0, ease: glideEase }, opacity: { duration: moves ? T.bannerFade : 0, ease: EASE.enter } } }}
       // leaving (faded out after ~5 s, Got it, Acknowledge): it fades first, then its height folds away so the banners
       // and the page below glide up instead of jumping (owner 2026-11-15; any kind, critical too: this is not an
       // entrance). Calm: gone at once.
@@ -58,8 +58,7 @@ function BannerRow({ n, animated, fold }: { n: Note; animated: boolean; fold: bo
       // re-laying out on every frame of a fold (owner 2026-11-15)
       exit={!animated ? { opacity: 0, height: 0, transition: { duration: 0 } }
         : home ? { opacity: 0, height: 0, transition: { duration: GLIDE_S, ease: glideEase } }
-        // leaving off Home: about 70 % of the 270-ms arrival (MASTER §7; it took 136 %): the fade, and the fold from 60 ms
-        : { opacity: 0, height: 0, transition: { opacity: exit(DUR.fast), height: { duration: +(GLIDE_S * EXIT_SHARE - 0.06).toFixed(3), delay: 0.06, ease: FOLD_EASE } } }}
+        : { opacity: 0, height: 0, transition: { opacity: { duration: T.bannerOutFade, ease: EASE.exit }, height: { duration: T.bannerOutFold, delay: T.bannerOutDelay, ease: EASE.enter } } }}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)}
       data-banner={n.kind}>
       {n.kind === "info" && <InfoTimer id={n.id} paused={hover} />}

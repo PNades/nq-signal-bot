@@ -7,7 +7,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
-import { DUR, enter, spring } from "@/lib/motion";
+import { T, tw, spring } from "@/lib/motion";
 
 export type Shortcut = { keys: string | string[]; label: string };
 export type ShortcutGroup = { heading: string; items: Shortcut[] };
@@ -61,19 +61,19 @@ export function ShortcutsDialog({ groups, open, onOpenChange, animated = true, t
     return groups.map((g) => ({ ...g, items: g.items.filter((it) => it.label.toLowerCase().includes(q) || alts(it.keys).join(" ").toLowerCase().includes(q) || g.heading.toLowerCase().includes(q)) }))
       .filter((g) => g.items.length > 0);
   }, [groups, query]);
-  const t = (d: number) => enter(d, animated);
+  const t = (d: number) => tw(d, animated);
   return createPortal(
     <div ref={rootRef}>
       <AnimatePresence>
         {open && (
           // below the 52-px top bar, like the palette: nothing covers KILL / FLAT ALL (pages/shell.md; design pass 2026-11-30)
-          <motion.div className="fixed inset-x-0 bottom-0 top-[52px] z-[50] flex items-start justify-center overflow-y-auto p-4 pt-[12vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t(DUR.fast)}>
+          <motion.div className="fixed inset-x-0 bottom-0 top-[52px] z-[50] flex items-start justify-center overflow-y-auto p-4 pt-[12vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={t(T.sheetFade)}>
             <div className="fixed inset-x-0 bottom-0 top-[52px] bg-black/60 backdrop-blur-[8px]" onClick={() => onOpenChange(false)} aria-hidden />
             <motion.div role="dialog" aria-modal="true" aria-label={title}
               className="relative z-[1] w-full max-w-lg overflow-hidden rounded-lg border border-line-strong bg-bg-3 text-text-1 shadow-[0_24px_64px_rgba(0,0,0,.7)]"
               initial={animated ? { opacity: 0, y: 8, scale: 0.98 } : { opacity: 0 }} animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={animated ? { opacity: 0, y: 8, scale: 0.98 } : { opacity: 0 }}
-              transition={spring("ui", animated)}>
+              transition={spring("sheet", animated)}>
               <div className="flex items-center justify-between gap-3 border-b border-line-strong px-4 py-3">
                 <h2 className="text-[14px] font-semibold">{title}</h2>
                 <button onClick={() => onOpenChange(false)} aria-label="Close" className="grid size-7 place-items-center rounded-sm text-text-2 hover:bg-bg-2 hover:text-text-1">

@@ -21,8 +21,8 @@ export interface AnimatedTabsProps {
   ariaLabel?: string;
 }
 
-// the nav pill: MASTER §7's ui spring (lib/motion.ts)
-const PILL = SPRING.ui;
+// the nav pill (lib/motion.ts)
+const PILL = SPRING.pill;
 
 export default function AnimatedTabs({
   tabs, activeTab: controlledActiveTab, defaultTab, onChange, variant = "underline", layoutId: customLayoutId, className, animated = true,

@@ -60,7 +60,7 @@ export function MarksSlider({ value, onChange, min, max, step, cap, marks = 5, f
           }}
           className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg-0 bg-cream shadow-sm"
           style={{ left: `${pct}%` }} animate={{ scale: animated && dragging ? 1.15 : 1 }}
-          transition={spring("ui", animated)} />
+          transition={spring("slider", animated)} />
       </div>
     </div>
   );

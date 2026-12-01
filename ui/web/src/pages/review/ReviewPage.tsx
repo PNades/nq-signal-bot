@@ -25,7 +25,7 @@ import type { TradeLines } from "@/chart/overlay";
 import { price as fmtPrice, rr } from "@/lib/format";
 import type { Answer, Card, MapName, ReviewIndex, RoundCard } from "./types";
 import { cardUrl, EMPTY_DRAFT, pickCard, readDraft, reviewMemory, reviewUrl, writeDraft, type Draft } from "./query";
-import { DUR, EASE, EXIT_SHARE, FOLD_EASE, FOLD_S, SPRING, enter, exit } from "@/lib/motion";
+import { T, tw, spring } from "@/lib/motion";
 
 const SPEEDS = [1, 2, 4] as const;
 const STEP_MS = 650;                    // one replay minute at 1×
@@ -222,27 +222,20 @@ function CardView({ round, card, animated, onAnswered, onNext, onLater, onPrev }
   }, []);
   const limit = answered ? revealEnd : card.t.decision;
 
-  // the replay clock (design pass 2026-11-30, finding 26): one bar every `ms`, counted from elapsed time in one
-  // animation-frame loop (a timeout re-armed after each render ran 103-115 ms a step instead of 90). It re-anchors when
-  // the clock moves from outside (a step, the slider) and when the pace changes (speed; the reveal after the answer).
-  const clockRef = useRef(clock);
-  clockRef.current = clock;
-  const revealing = answered && clock >= tMin;
+  // the replay clock
+  const timer = useRef<number | null>(null);
   useEffect(() => {
     if (!playing) return;
-    const ms = revealing ? (animated ? REVEAL_STEP_MS : 0) : STEP_MS / speed;
-    if (ms === 0) { setClock(maxClock); setPlaying(false); return; }
-    let t0 = performance.now(), c0 = clockRef.current, shown = c0, raf = 0;
-    const tick = (now: number) => {
-      if (clockRef.current !== shown) { t0 = now; c0 = shown = clockRef.current; }
-      const n = Math.min(maxClock, c0 + 60 * Math.floor((now - t0) / ms));
-      if (n !== shown) { shown = n; setClock(n); }
-      if (n >= maxClock) { setPlaying(false); return; }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [playing, speed, maxClock, revealing, animated]);
+    const ms = answered && clock >= tMin ? (animated ? REVEAL_STEP_MS : 0) : STEP_MS / speed;
+    timer.current = window.setTimeout(() => {
+      setClock((c) => {
+        const n = ms === 0 ? maxClock : Math.min(maxClock, c + 60);
+        if (n >= maxClock) setPlaying(false);
+        return n;
+      });
+    }, ms);
+    return () => { if (timer.current) clearTimeout(timer.current); };
+  }, [playing, clock, speed, maxClock, answered, tMin, animated]);
   const rStart = replayStart(card);
   const restart = () => { setPlaying(false); setClock(rStart); };
   const play = () => { if (clock >= maxClock) setClock(rStart); setPlaying((p) => !p); };
@@ -561,8 +554,8 @@ function AnswerPanel({ round, card, animated, onAnswered }: { round: string; car
   });
   return (
     <motion.section aria-label="Your answer" data-answer
-      initial={animated ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: exit(DUR.fast, animated) }}
-      transition={enter(DUR.base, animated)}
+      initial={animated ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: tw(T.cardOut, animated) }}
+      transition={tw(T.panel, animated)}
       className="rounded-md border border-line-strong bg-bg-2 p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="eyebrow">Your answer</div>
@@ -582,8 +575,8 @@ function AnswerPanel({ round, card, animated, onAnswered }: { round: string; car
       </button>
       <AnimatePresence initial={false}>
         {more && (
-          <motion.div initial={animated ? { height: 0, opacity: 0 } : false} animate={{ height: "auto", opacity: 1 }} exit={animated ? { height: 0, opacity: 0, transition: { duration: FOLD_S * EXIT_SHARE, ease: EASE.exit } } : { opacity: 0, transition: { duration: 0 } }}
-            transition={animated ? { duration: FOLD_S, ease: FOLD_EASE } : { duration: 0 }} className="overflow-hidden">
+          <motion.div initial={animated ? { height: 0, opacity: 0 } : false} animate={{ height: "auto", opacity: 1 }} exit={animated ? { height: 0, opacity: 0 } : { opacity: 0, transition: { duration: 0 } }}
+            transition={tw(T.panel, animated)} className="overflow-hidden">
             <div className="flex flex-col gap-3 pb-1 pt-2" data-more>
               <fieldset>
                 <legend className="eyebrow mb-1.5">How you'd enter</legend>
@@ -647,8 +640,8 @@ function ResultCard({ card, animated, onNext }: { card: Card; animated: boolean;
     <motion.section role="status" aria-live="polite" data-result
       // MASTER §7's card spring (260 / 22: about 5 % overshoot, "a slight bounce"; it was 420 / 22 / 0.9, 11 %), the
       // opacity on its own short tween (it rode the spring and dipped back)
-      initial={animated ? { opacity: 0, y: -14, scale: 0.96 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, transition: exit(DUR.fast, animated) }}
-      transition={animated ? { ...SPRING.card, opacity: enter(DUR.base) } : { duration: 0 }}
+      initial={animated ? { opacity: 0, y: -14, scale: 0.96 } : false} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, transition: tw(T.cardOut, animated) }}
+      transition={spring("resultCard", animated)}
       className="rounded-md border border-line-strong bg-bg-2 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">

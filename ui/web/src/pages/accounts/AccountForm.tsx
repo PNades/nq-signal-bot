@@ -120,15 +120,24 @@ function AfterFirstField({ acc, set, animated }: { acc: Acc; set: (k: string, v:
   );
 }
 
+// The Live summary's groups (follow-up 2026-11-30, owner): every group's label, value and note sit the same distance
+// apart (6 px of clear space, as the stop groups had), and the groups are evenly spaced (the list's gap; each group ends
+// on its own line box)
+const SUM_LABEL = "text-[12.5px] leading-5 text-text-2";
+// (the 20-px values sit in a 24-px line, 1 px tighter than their glyphs on each side: their margins carry it)
+const SUM_VALUE = "m-0 mt-[5px] flex items-baseline gap-1.5 font-mono text-[20px] leading-6 text-text-1";
+const SUM_NOTE = "m-0 mt-[7px] text-[12px] leading-4 text-text-3";
+const STOP_NOTE = "m-0 mt-1.5 text-[12px] leading-4 text-text-3";
+
 function StopRow({ label, v, note }: { label: string; v: Record<string, number | null>; note: string }) {
   return (
     <div>
-      <dt className="text-[12.5px] text-text-2">{label}</dt>
+      <dt className={SUM_LABEL}>{label}</dt>
       <dd className="m-0 mt-1 grid grid-cols-2 gap-2">
-        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.passive ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="text-[12px] text-text-3">limit entry</span></span>
-        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.marketable ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="text-[12px] text-text-3">marketable / stop-limit</span></span>
+        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.passive ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="mt-[3px] block text-[12px] leading-4 text-text-3">limit entry</span></span>
+        <span><span className="block font-mono text-[18px] leading-6 text-text-1">{v.marketable ?? "—"} <span className="text-[12px] text-text-3">pts</span></span><span className="mt-[3px] block text-[12px] leading-4 text-text-3">marketable / stop-limit</span></span>
       </dd>
-      <dd className="m-0 mt-1 text-[12px] text-text-3">{note}</dd>
+      <dd className={STOP_NOTE}>{note}</dd>
     </div>
   );
 }
@@ -352,17 +361,17 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
           <div className="eyebrow">Live summary</div>
           {stale && <p className="m-0 mt-2 text-[12px] text-warn" data-summary-stale>The last numbers that parsed: fix the marked fields to update them.</p>}
           {!d ? <p className="mt-3 text-[13px] text-text-3">The account doesn't parse yet: fix the marked fields.</p> : (
-            <dl className={cn("m-0 mt-3 flex flex-col gap-3.5", stale && "opacity-45")} aria-busy={stale || undefined}>
-              <div><dt className="text-[12.5px] text-text-2">Daily profit limit</dt><dd className="m-0 mt-0.5 font-mono text-[20px] text-text-1">{d.daily_profit_limit_usd != null ? money(d.daily_profit_limit_usd, false) : "none"}</dd>
-                {d.daily_profit_limit_note && <dd className="m-0 text-[12px] text-text-3">{d.daily_profit_limit_note}</dd>}</div>
-              <div><dt className="text-[12.5px] text-text-2">Risk per trade</dt><dd className="m-0 mt-0.5 font-mono text-[20px] text-text-1">{money(d.risk_usd_per_trade ?? 0, false)} <span className="text-[13px] text-text-3">{d.fraction} · cap {money(d.risk_cap_usd ?? 0, false)}</span></dd></div>
-              <div><dt className="text-[12.5px] text-text-2">Lives at full drawdown</dt><dd className="m-0 mt-1 flex items-center gap-3"><span className="font-mono text-[20px] text-text-1">{d.lives}</span>{d.lives != null && <LivesPips lives={d.lives} />}</dd></div>
+            <dl className={cn("m-0 mt-3 flex flex-col gap-4", stale && "opacity-45")} aria-busy={stale || undefined}>
+              <div><dt className={SUM_LABEL}>Daily profit limit</dt><dd className={SUM_VALUE}>{d.daily_profit_limit_usd != null ? money(d.daily_profit_limit_usd, false) : "none"}</dd>
+                {d.daily_profit_limit_note && <dd className={SUM_NOTE}>{d.daily_profit_limit_note}</dd>}</div>
+              <div className="pb-px"><dt className={SUM_LABEL}>Risk per trade</dt><dd className={SUM_VALUE}>{money(d.risk_usd_per_trade ?? 0, false)} <span className="text-[13px] leading-none text-text-3">{d.fraction} · cap {money(d.risk_cap_usd ?? 0, false)}</span></dd></div>
+              <div className="pb-px"><dt className={SUM_LABEL}>Lives at full drawdown</dt><dd className={cn(SUM_VALUE, "flex items-center gap-3")}><span>{d.lives}</span>{d.lives != null && <LivesPips lives={d.lives} />}</dd></div>
               <StopRow label="Smallest stop with full risk" v={d.min_stop_full_risk_pts} note={`below it the size cap (${d.size_cap_minis} mini-equivalent) binds`} />
               <StopRow label={`Largest stop for 1 ${d.one_contract}`} v={d.max_stop_one_contract_pts} note="above it the trade is skipped" />
-              <div className="flex items-center gap-1.5 border-t border-line-strong/50 pt-3 text-[12px] text-text-3"><Clock className="size-3.5" aria-hidden="true" />balance, floor and lives left arrive with the engine (step 22)</div>
+              <div className="flex items-center gap-1.5 border-t border-line-strong/50 pt-5 text-[12px] leading-4 text-text-3" data-summary-engine><Clock className="size-3.5" aria-hidden="true" />balance, floor and lives left arrive with the engine (step 22)</div>
             </dl>
           )}
-          {report && report.issues.length > 0 && <div className="mt-4 border-t border-line-strong/50 pt-3"><IssueList issues={report.issues} /></div>}
+          {report && report.issues.length > 0 && <div className="mt-[21px] border-t border-line-strong/50 pt-[21px]" data-summary-issues><IssueList issues={report.issues} /></div>}
         </aside>
       </div>
 

@@ -66,7 +66,7 @@ export function HoldToConfirm({ onConfirm, children, confirmLabel = "Deleted", d
     const from = swept.get();
     const c = phase === "holding" ? animate(swept, 1, { duration: (duration * (1 - from)) / 1000, ease: "linear" })
       : phase === "committed" ? animate(swept, 1, { duration: 0.12 })
-      : animate(swept, 0, { duration: (duration * from) / 2.5 / 1000, ease: EASE.emphasized });
+      : animate(swept, 0, { duration: (duration * from) / 2.5 / 1000, ease: EASE.release });
     return () => c.stop();
   }, [phase, duration, animated, swept]);
   const face = phase === "committed" ? confirmLabel : children;

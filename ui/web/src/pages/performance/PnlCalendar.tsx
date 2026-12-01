@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/shell/page";
 import { MonthPicker } from "./MonthPicker";
 import type { CalCell, CalMonth, DayTrade, Unit } from "./types";
-import { DUR, enter, exit, move } from "@/lib/motion";
+import { EASE, T, tw } from "@/lib/motion";
 
 const MONTH_NAME = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const SHORT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -142,8 +142,8 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
       <div className="relative overflow-hidden">
         <AnimatePresence mode="popLayout" initial={false} custom={dir}>
           <motion.div key={ym + unit + account} custom={dir}
-            initial={animated ? { opacity: 0, x: dir * 12 } : false} animate={{ opacity: 1, x: 0 }} exit={animated ? { opacity: 0, x: dir * -12, transition: exit(DUR.base) } : { opacity: 0, transition: { duration: 0 } }}
-            transition={move(DUR.base, animated)} className="grid gap-2">
+            initial={animated ? { opacity: 0, x: dir * 12 } : false} animate={{ opacity: 1, x: 0 }} exit={animated ? { opacity: 0, x: dir * -12 } : { opacity: 0, transition: { duration: 0 } }}
+            transition={tw(T.calMonth, animated, EASE.standard)} className="grid gap-2">
             {data.weeks.map((w, wi) => {
               const inMonth = w.days.filter((c) => c.in_month);
               if (!inMonth.length) return null;
@@ -198,8 +198,8 @@ export function PnlCalendar({ account, phase = "all", plan = null, unit, animate
         {open && (
           // enters 250 ms on the enter curve, leaves in 175 ms (≈ 70 %) on the exit curve (MASTER §7; design pass 2026-11-30)
           <motion.aside ref={panelRef} initial={animated ? { x: 40, opacity: 0 } : false} animate={{ x: 0, opacity: 1 }}
-            exit={animated ? { x: 40, opacity: 0, transition: exit(DUR.base) } : { opacity: 0, transition: { duration: 0 } }}
-            transition={enter(DUR.base, animated)}
+            exit={animated ? { x: 40, opacity: 0 } : { opacity: 0, transition: { duration: 0 } }}
+            transition={tw(T.dayPanel, animated)}
             style={{ top: place?.top ?? 0, maxHeight: place?.maxH }}
             className="absolute right-0 z-40 w-[min(460px,100%)] overflow-y-auto rounded-md border border-line-strong bg-bg-3 p-4 shadow-[0_24px_64px_rgba(0,0,0,.7)]" role="dialog" aria-label="Day trades" data-day-panel>
             <div className="flex items-center justify-between">

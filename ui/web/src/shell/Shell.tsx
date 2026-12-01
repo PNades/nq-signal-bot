@@ -1,11 +1,11 @@
 // App shell (design-system/pages/shell.md): top bar (brand, breadcrumb, account switcher, engine pill, ET clock,
 // Effects, Ctrl K hint, KILL and FLAT ALL), ticker tape, the critical-banner slot, the page area with the dock's bottom
 // padding, and the floating dock with its minimize circle (not on Home). Ported from the step-14a mock.
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Clock, Leaf, LayoutGrid, Minus, Sparkles, SunMoon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { spring as springOf } from "@/lib/motion";
+import { EASE, T, spring as springOf } from "@/lib/motion";
 import { etClock } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
 import { FloatingDock } from "@/components/ui/floating-dock";
@@ -44,6 +44,34 @@ function EffectsButton({ onChange }: { onChange: (s: EffectsSetting) => void }) 
   );
 }
 
+// The breadcrumb (follow-up 2026-11-30, owner; replaces batch 2's fixed slot, finding 12): 1 px down and 1 px right (owner
+// 2026-11-18: the middle of its capitals then sits between the wordmark's and the account name's letter middles), 17 px
+// from the wordmark, and the account switcher 17 px after its last letter. Its width follows the page's name: when the
+// name changes length it glides with the page change's rise (320 ms, the standard curve), so the switcher after it
+// glides to its new place instead of jumping; the text is clipped to the gliding width (a longer name is uncovered as
+// it widens). Calm: at once. Hidden below 1180 px (the switcher then follows the wordmark).
+const CRUMB_SWITCHER_GAP_FIX = -2; // the header's 12-px gap and the switcher's own offset, less 17 px
+function Crumb({ pageName, animated }: { pageName: string; animated: boolean }) {
+  const inner = useRef<HTMLSpanElement>(null);
+  const [w, setW] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    const measure = () => setW(el.getBoundingClientRect().width);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <motion.div className="eyebrow relative left-px top-px hidden shrink-0 overflow-hidden min-[1180px]:block" data-crumb
+      style={{ marginRight: CRUMB_SWITCHER_GAP_FIX }} initial={false} animate={w === null ? undefined : { width: w }}
+      transition={animated ? { duration: T.pageIn, ease: EASE.standard } : { duration: 0 }}>
+      <span ref={inner} className="inline-block whitespace-nowrap"><span className="text-text-2">CREAMFLOW</span> / {pageName.toUpperCase()}</span>
+    </motion.div>
+  );
+}
+
 export function TopBar({ pageName, status, connected, onEffects, onNavigate, onOpenPath, onResult, killOpen, setKillOpen, onPalette, animated, focus, onFocus }: {
   pageName: string; status: ServerStatus | null; connected: boolean; onEffects: (s: EffectsSetting) => void; onNavigate: (p: PageId) => void;
   onOpenPath: (path: string) => void;
@@ -59,14 +87,7 @@ export function TopBar({ pageName, status, connected, onEffects, onNavigate, onO
       <button type="button" onClick={() => onNavigate("home")} className="flex shrink-0 items-center gap-2 pr-1" aria-label="CreamFlow, open Home">
         <LogoMark size={24} /><Wordmark className="hidden text-[23px] min-[1100px]:inline" />
       </button>
-      {/* 1 px down and 1 px right (owner 2026-11-18): the middle of its capitals then sits between the wordmark's and
-          the account name's letter middles (0.75 / 0.5 px), and it is 17 px from the wordmark; relative, so nothing moves */}
-      {/* a fixed slot as wide as the longest page's breadcrumb (every name stacked invisibly in one grid cell), so the
-          account switcher after it stays put on every page (design pass 2026-11-30, finding 12) */}
-      <div className="eyebrow relative left-px top-px hidden shrink-0 grid-cols-1 min-[1180px]:grid" data-crumb>
-        {PAGES.map((p) => <span key={p.id} className="invisible col-start-1 row-start-1 whitespace-nowrap" aria-hidden="true">CREAMFLOW / {p.name.toUpperCase()}</span>)}
-        <span className="col-start-1 row-start-1 whitespace-nowrap"><span className="text-text-2">CREAMFLOW</span> / {pageName.toUpperCase()}</span>
-      </div>
+      <Crumb pageName={pageName} animated={animated} />
       <AccountSwitcher accounts={status?.accounts ?? []} summary={status?.accounts_all ?? null} focus={focus} onFocus={onFocus} animated={animated}
         onManage={() => onNavigate("accounts")} onAdd={() => onOpenPath("/accounts/new")} />
       <div className="ml-auto flex shrink-0 items-center gap-2.5">
@@ -143,7 +164,7 @@ function writeDockMin(v: boolean) {
 function Dock({ active, animated, minimized, onMinimized, onNavigate }: {
   active: PageId; animated: boolean; minimized: boolean; onMinimized: (v: boolean) => void; onNavigate: (p: PageId) => void;
 }) {
-  const spring = springOf("ui", animated);
+  const spring = springOf("dock", animated);
   const fade = (delay: number) => (animated ? { duration: 0.14, delay } : { duration: 0 });
   return (
     // the chrome layer (z 30, the top bar's; pages/shell.md): under every popover (40), so a dropdown's foot is never

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { useInertBehind } from "@/lib/overlay";
 import { money0, money } from "@/lib/format";
 import type { AccountBrief } from "./status";
-import { DUR, enter, exit } from "@/lib/motion";
+import { T, tw } from "@/lib/motion";
 
 const HOVER_OPEN_MS = 150, HOVER_CLOSE_MS = 220;
 const ROW_H = 92;
@@ -242,8 +242,8 @@ export function AccountSwitcher({ accounts, summary = null, focus, onFocus, onMa
           {open && (
             <motion.div ref={panel} tabIndex={-1} role="dialog" aria-label="Accounts" onKeyDown={onKey} data-switcher-panel
               onMouseEnter={() => window.clearTimeout(closeTimer.current)} onMouseLeave={hoverOut}
-              initial={animated ? { opacity: 0, y: -4 } : false} animate={{ opacity: 1, y: 0 }} exit={animated ? { opacity: 0, y: -4, transition: exit(DUR.fast) } : { opacity: 0, transition: { duration: 0 } }}
-              transition={enter(DUR.fast, animated)}
+              initial={animated ? { opacity: 0, y: -4 } : false} animate={{ opacity: 1, y: 0 }} exit={animated ? { opacity: 0, y: -4, transition: tw(T.menuOut) } : { opacity: 0, transition: { duration: 0 } }}
+              transition={tw(T.menuIn, animated)}
               className="cf-bare-focus fixed z-[40] w-[min(470px,calc(100vw-16px))] overflow-hidden rounded-lg border border-line-strong bg-bg-3 text-text-1 shadow-[0_12px_32px_rgba(0,0,0,.55)] outline-none"
               style={{ top: pos.top, left: pos.left }}>
               <div className="flex items-center justify-between border-b border-line-strong px-4 py-2.5">

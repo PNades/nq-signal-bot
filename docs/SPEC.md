@@ -1447,6 +1447,23 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   answered state and the append of a new answer). The record of the touches the preview cards showed comes from the
   preview round's card files (`preview_touches`), not from the answers, so they stay excluded from every real round:
   9,446 touches before and after, identical (test `test_deleting_preview_answers_keeps_their_touches_excluded`).
+- **Q-design-followup (owner 2026-11-30; the design pass follow-up, built 2026-11-30 on the synthetic panel, waiting for
+  the owner's review; `docs/design/design_followup.md`):** (2) the motion back to b724fe9 (UI polish round 3) everywhere,
+  kept in `ui/web/src/lib/motion.ts` with b724fe9's values (curves, durations by what moves, springs one by one; exits
+  their own, never shortened); taken back: the frame-paced page change (`shell/PageMotion.tsx`, Q-design-fixes-2 (3)),
+  MASTER §7's grid and 70 % exits, warm hints and dock labels, Monte Carlo on transforms, the replay's frame loop and
+  MASTER's card spring (Q-design-fixes-3), the popups' origins (Q-design-fixes-2 (38)), the 400-ms roll (Q-design-fixes-1
+  (4)), the buttons' transition in `@layer base`; kept: KILL / FLAT ALL above every dialog, no mixed units or accounts,
+  Calm fully instant, the spacing, alignment, type and contrast fixes, Performance's cheaper first draw, one footer fade
+  per glide. (1) the dock labels' stray text (a `//` comment rendered between JSX tags) removed. (3) every page, Home
+  included, keeps the same scrollbar space; the sideways jump was the design pass's page change (the leaving page 15 px
+  to the side). (4) leaving a page scrolled to the footer: b724fe9's again (fades where it is, its scroll never moves).
+  (5) the unsaved-changes bar: one bar for the app outside the pages (`UnsavedBarHost`), b724fe9's slide and fade in and
+  out, its width gliding between states (250 ms ease-out). (6) the account editor's Live summary: 6 px between each
+  group's label, value and note, 17 px between groups, the lines between dividers centred. (7) replaces
+  Q-design-fixes-2 (12): the account switcher 17 px after the breadcrumb (as the breadcrumb after the wordmark), gliding
+  with the page change's rise when the page name changes length; Calm at once. Proof:
+  `<reports_dir>/design_pass_2026-11-30/followup/report.html` (frame captures against b724fe9).
 - **Q-design-fixes-3 (owner 2026-11-30; the design pass's fixes, batch 3 of 3, built 2026-11-30 on the synthetic panel,
   waiting for the owner's review; `docs/design/design_fixes_3.md`):** MASTER.md and the earlier decisions unchanged.
   Performance's first draw (the slow frames after entering it): GPU raster on a cold GPU, ≈ 600 ms → ≈ 330 ms (its own

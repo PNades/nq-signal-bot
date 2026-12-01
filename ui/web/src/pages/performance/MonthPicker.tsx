@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { DUR, enter, exit } from "@/lib/motion";
+import { T, tw } from "@/lib/motion";
 
 const NAME = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const label = (ym: string) => NAME.format(new Date(ym + "-15T12:00:00Z"));
@@ -60,8 +60,8 @@ export function MonthPicker({ value, months, onChange, onStep, animated }: {
         {open && (
           <motion.div ref={panel} tabIndex={-1} role="listbox" aria-label="Months" aria-activedescendant={active >= 0 ? `month-${list[active]}` : undefined}
             onKeyDown={onKey} onMouseLeave={() => setActive(-1)} data-month-list
-            initial={animated ? { opacity: 0, y: -4 } : false} animate={{ opacity: 1, y: 0 }} exit={animated ? { opacity: 0, y: -4, transition: exit(DUR.fast) } : { opacity: 0, transition: { duration: 0 } }}
-            transition={enter(DUR.fast, animated)}
+            initial={animated ? { opacity: 0, y: -4 } : false} animate={{ opacity: 1, y: 0 }} exit={animated ? { opacity: 0, y: -4, transition: tw(T.menuOut) } : { opacity: 0, transition: { duration: 0 } }}
+            transition={tw(T.menuIn, animated)}
             className="cf-bare-focus absolute right-10 top-full z-40 mt-1.5 w-[220px] overflow-y-auto rounded-md border border-line-strong bg-bg-3 py-1 shadow-[0_12px_32px_rgba(0,0,0,.55)] outline-none"
             style={{ maxHeight: VISIBLE * ROW_PX + 8 }}>
             {list.map((m, i) => (

@@ -13,6 +13,7 @@ import { DeltaNumberTicker } from "@/components/ui/delta-number-ticker";
 import { Spotlight } from "@/components/ui/spotlight";
 import { money, money0, pct, pnlClass, rr } from "@/lib/format";
 import { Signed } from "@/components/ui/signed";
+import { T } from "@/lib/motion";
 import { useAnimated } from "@/effects";
 import { cn } from "@/lib/utils";
 import type { PlanBrief, PlanNumbers, Range, ReplayTotals, Stats } from "./types";
@@ -221,7 +222,7 @@ export function ComparePlans({ rows, selected, onPick, horizon }: { rows: (PlanB
 export function Num({ v, f, animated }: { v: number | null; f: (n: number) => string; animated: boolean }) {
   if (v === null) return <>—</>;
   return <DeltaNumberTicker value={v} format={f} showAbsolute={false} showPercent={false} ghost={false} tooltip={false}
-    duration={animated ? 400 : 0} valueClassName="!mt-0 !leading-[inherit]" tabIndex={-1}
+    duration={animated ? T.tickerMs : 0} valueClassName="!mt-0 !leading-[inherit]" tabIndex={-1}
     // inline in the cell's text: no gap for the (unused) delta chip, no ghost line below
     className="!inline-flex !gap-0 align-baseline [&>div>span+span]:hidden [&>span]:hidden" />;
 }

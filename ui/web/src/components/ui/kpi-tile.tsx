@@ -18,7 +18,7 @@ import {
   useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
 } from "react";
 import { twMerge } from "tailwind-merge";
-import { EASE as MOTION_EASE, cssEase } from "@/lib/motion";
+import { EASE as MOTION_EASE, T, cssEase } from "@/lib/motion";
 
 function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)); }
 
@@ -63,12 +63,12 @@ const TURN = { down: "rotate-90", flat: "rotate-45", up: "rotate-0" } as const;
 const WORD = { down: "Down", flat: "No change", up: "Up" } as const;
 
 const [W, H, PAD] = [100, 40, 3];
-// MASTER §7: the roll, the morph and the draw-in on the emphasized curve (lib/motion.ts)
-const EASE = MOTION_EASE.emphasized;
+// the roll, the morph and the draw-in (lib/motion.ts)
+const EASE = MOTION_EASE.show;
 const INSTANT = { duration: 0 } as const;
 const tween = (duration: number) => ({ duration, ease: EASE });
-// ROLL and MORPH = MASTER §7 --d-number (400 ms); DRAW is the line's one-time draw-in
-const [ROLL, MORPH, DRAW] = [0.4, 0.4, 0.9].map(tween);
+// DRAW is the line's one-time draw-in
+const [ROLL, MORPH, DRAW] = [T.roll, T.morph, T.draw].map(tween);
 const SKELETON = "block animate-pulse rounded-sm bg-bg-3 motion-reduce:animate-none";
 const VALUE = "font-mono font-medium text-[24px] text-text-1 tabular-nums leading-none tracking-tight";
 const TILE = "@container flex min-w-0 flex-col gap-3 rounded-md border border-line-strong/70 bg-bg-2 p-4 text-text-1";

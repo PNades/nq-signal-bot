@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
-import { DUR, enter, exit } from "@/lib/motion";
+import { T, tw } from "@/lib/motion";
 
 export type ToastKind = "info" | "ok" | "warn";
 interface ToastAction { label: string; onClick: () => void }
@@ -36,8 +36,8 @@ function ToastCard({ t, animated }: { t: ToastItem; animated: boolean }) {
   const Icon = ICON[t.kind];
   return (
     <motion.li layout={animated} initial={animated ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }}
-      exit={animated ? { opacity: 0, y: 4, transition: exit(DUR.base) } : { opacity: 0, transition: { duration: 0 } }}
-      transition={enter(DUR.base, animated)}
+      exit={animated ? { opacity: 0, y: 4, transition: tw(T.toastOut) } : { opacity: 0, transition: { duration: 0 } }}
+      transition={tw(T.toastIn, animated)}
       className="pointer-events-auto flex w-[340px] items-start gap-3 rounded-md border border-line-strong bg-bg-3 px-3.5 py-3 shadow-[0_12px_32px_rgba(0,0,0,.55)]"
       role="status">
       <Icon className={cn("mt-0.5 size-4 shrink-0", TONE[t.kind])} aria-hidden="true" />

@@ -14,7 +14,7 @@ import { Bell, CheckCheck, Info, OctagonAlert, TriangleAlert } from "lucide-reac
 import { cn } from "@/lib/utils";
 import { etClock } from "@/lib/format";
 import { markAllRead, markRead, useNotes, type Note, type NoteKind } from "@/lib/notify";
-import { DUR, exit, spring } from "@/lib/motion";
+import { T, tw, spring } from "@/lib/motion";
 
 type TabId = "all" | "alerts" | "info";
 const TABS: { id: TabId; label: string }[] = [{ id: "all", label: "All" }, { id: "alerts", label: "Alerts" }, { id: "info", label: "Info" }];
@@ -98,11 +98,10 @@ export function NotificationBell({ animated }: { animated: boolean }) {
           {open && (
             <motion.div ref={panel} role="dialog" aria-label="Notifications" data-bell-panel
               initial={animated ? { opacity: 0, y: -6, scale: 0.98 } : false} animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={animated ? { opacity: 0, y: -4, transition: exit(DUR.base) } : { opacity: 0, transition: { duration: 0 } }}
-              transition={spring("ui", animated)}
+              exit={animated ? { opacity: 0, y: -4, transition: tw(T.bellOut) } : { opacity: 0, transition: { duration: 0 } }}
+              transition={spring("bell", animated)}
               className="fixed z-[40] w-[min(420px,calc(100vw-16px))] origin-top-right overflow-hidden rounded-lg border border-line-strong bg-bg-3 text-text-1 shadow-[0_12px_32px_rgba(0,0,0,.55)]"
-              // it grows from the bell above its top-right corner (finding 38: motion's default origin was the centre)
-              style={{ top: pos.top, right: pos.right, originX: 1, originY: 0 }}>
+              style={{ top: pos.top, right: pos.right }}>
               <div className="flex items-center justify-between gap-3 px-4 pb-0.5 pt-3.5">
                 <h2 className="m-0 text-[15px] font-semibold">Notifications</h2>
                 <button type="button" onClick={markAllRead} disabled={unread.length === 0}
@@ -120,7 +119,7 @@ export function NotificationBell({ animated }: { animated: boolean }) {
                       <span className="inline-flex items-center gap-1.5">{t.label}
                         {count > 0 && <span className="rounded-full bg-bg-1 px-1.5 py-px font-mono text-[11px] text-text-1">{count}</span>}
                       </span>
-                      {active && <motion.span layoutId="cf-bell-tab" transition={spring("ui", animated)}
+                      {active && <motion.span layoutId="cf-bell-tab" transition={spring("bell", animated)}
                         className="absolute inset-x-1.5 -bottom-px h-[2px] rounded-full bg-cream" />}
                     </button>
                   );

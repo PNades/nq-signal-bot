@@ -61,9 +61,10 @@ def test_sparklines_follow_their_own_direction():
 
 
 def test_numbers_roll_400_ms_and_swap_at_once_across_units_and_accounts():
-    # findings 4 and 13: MASTER --d-number 400 ms; a new measure ($/R, account) jumps in the same render
+    # findings 4 and 13: a new measure ($/R, account) jumps in the same render (the roll's own times are b724fe9's again:
+    # follow-up 2026-11-30, tests/test_ui_followup_motion.py)
     tile = read("components/ui/kpi-tile.tsx")
-    assert "const [ROLL, MORPH, DRAW] = [0.4, 0.4, 0.9].map(tween);" in tile
+    assert "const [ROLL, MORPH, DRAW] = [T.roll, T.morph, T.draw].map(tween);" in tile
     assert "if (measure !== valueKey) { setMeasure(valueKey); shown.jump(target); }" in tile
     assert tile.index("shown.jump(target)") < tile.index("const text = useTransform(")
     assert tile.count("-${valueKey}`}") == 2   # the line and area restart instead of morphing
@@ -71,7 +72,7 @@ def test_numbers_roll_400_ms_and_swap_at_once_across_units_and_accounts():
     assert "const measure = `${unit}|${viewAccount}`;" in perf and perf.count("measure={measure}") == 1
     assert "valueKey={measure}" in perf
     stats = read("pages/performance/summaries.tsx")
-    assert "<Num key={measure}" in stats and "duration={animated ? 400 : 0}" in stats
+    assert "<Num key={measure}" in stats and "duration={animated ? T.tickerMs : 0}" in stats
 
 
 def test_the_switcher_label_waits_for_the_numbers():
@@ -115,8 +116,8 @@ def test_chart_edge_labels_are_never_cut():
 def test_calm_is_still():
     # finding 14: the dock label, the engine ping, CSS animations (reduced motion: once, never a 1-ms loop)
     dock = read("components/ui/floating-dock.tsx")
-    # (batch 3: on the motion tokens; enter(..., animated) and the `animated &&` initial are instant in Calm)
-    assert "transition={enter(DUR.fast, animated)}" in dock and "initial={animated && fresh ? { opacity: 0, y: 6 } : false}" in dock
+    # (follow-up 2026-11-30: b724fe9's label motion; tw(..., animated) and the `animated ?` initial are instant in Calm)
+    assert "transition={tw(T.dockLabel, animated)}" in dock and "initial={animated ? { opacity: 0, y: 6 } : false}" in dock
     assert 'pulse={pill.variant === "ok" && animated}' in read("shell/Shell.tsx")
     css = read("styles.css")
     assert '[data-effects="calm"] *, [data-effects="calm"] *::before, [data-effects="calm"] *::after { animation: none !important; }' in css
@@ -129,8 +130,8 @@ def test_the_day_panel_fits_the_window_and_closes_faster_than_it_opens():
     assert "const PANEL_MIN_PX = 360, PANEL_GAP_PX = 12;" in cal and "setPlace(placePanel());" in cal
     assert 'getPropertyValue("--dock-pad")' in cal and "main.scrollBy(" in cal
     assert "style={{ top: place?.top ?? 0, maxHeight: place?.maxH }}" in cal and "h-full w-[min(460px" not in cal
-    # (batch 3: the motion tokens; exit() runs 70 % of the entry on the exit curve)
-    assert "x: 40, opacity: 0, transition: exit(DUR.base) }" in cal and "transition={enter(DUR.base, animated)}" in cal
+    # (follow-up 2026-11-30: b724fe9's 250-ms open and close again)
+    assert "exit={animated ? { x: 40, opacity: 0 } :" in cal and "transition={tw(T.dayPanel, animated)}" in cal
 
 
 def test_popovers_draw_over_the_dock():
