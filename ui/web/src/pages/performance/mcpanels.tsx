@@ -55,7 +55,8 @@ function Ring({ parts, center, sub, animated, size = 124 }: { parts: Part[]; cen
       </svg>
       <div className="absolute inset-0 grid place-content-center text-center">
         <div className="font-num text-[19px] font-medium leading-none tabular-nums text-text-1" data-ring-value>{center}</div>
-        <div className="mt-1.5 font-mono text-[11px] uppercase tracking-[0.05em] text-text-3">{sub}</div>
+        {/* pl = the tracking: letter-spacing also follows the last letter, so without it the label sits left of centre */}
+        <div className="mt-1.5 pl-[0.05em] font-mono text-[11px] uppercase tracking-[0.05em] text-text-3" data-ring-sub>{sub}</div>
       </div>
     </div>
   );
@@ -252,7 +253,7 @@ export function AccountPanels({ f, horizon, variant, animated }: { f: AcctFan; h
 export function PlanPanels({ n, luck, horizon, variant, animated, feesChip }: { n: PlanNumbers; luck: PlanNumbers | null; horizon: number; variant: Variant; animated: boolean; feesChip: ReactNode }) {
   const rate = n.pass_rate?.value ?? 0;
   const head: Head = {
-    label: "Pass rate", center: p(n.pass_rate?.value), sub: "of evaluations",
+    label: "Pass rate", center: p(n.pass_rate?.value), sub: "of evals",
     parts: [{ v: rate, color: "var(--color-ok)", label: "passed" }, { v: 1 - rate, color: "var(--color-crit)", label: "failed" }],
     side: [n.pass_rate && n.pass_rate.lo !== null ? `per path ${p(n.pass_rate.lo)} – ${p(n.pass_rate.hi)}` : null, luck?.pass_rate ? `order luck ${p(luck.pass_rate.value)}` : null].filter(Boolean).join(" · "),
     hint: "Finished evaluations that passed, all paths together; the per-path range below",

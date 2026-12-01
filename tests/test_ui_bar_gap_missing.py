@@ -52,3 +52,11 @@ def test_message_names_the_fields_links_them_and_folds():
     controls = read("components/ui/form-controls.tsx")
     assert 'flagged ? "outline-crit/70" : "outline-transparent"' in controls
 
+
+
+def test_pass_rate_ring_says_of_evals_centred():
+    """Owner 2026-12-01: "OF EVALS" under the pass rate (was "OF EVALUATIONS", 1.3 px from the ring at its corners);
+    the label's tracking repeated on its left so its letters sit centred (measured within 0.5 px at 1024/1280/1440)."""
+    mc = read("pages/performance/mcpanels.tsx")
+    assert 'sub: "of evals",' in mc and "of evaluations" not in mc
+    assert 'className="mt-1.5 pl-[0.05em] font-mono text-[11px] uppercase tracking-[0.05em] text-text-3" data-ring-sub>{sub}</div>' in mc

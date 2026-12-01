@@ -34,3 +34,12 @@ Now:
   in (220 ms), and it fades out (160 ms) before its space glides shut; it closes by itself once nothing needs fixing,
   and on Undo changes or Discard. Calm: at once.
 - The Webhook variable can stay empty (it is needed only for trading, from step 21), so an empty one isn't listed.
+
+## 3. The pass-rate ring's label (owner 2026-12-01)
+
+Monte Carlo's pass-rate ring says "OF EVALS" under the percentage (was "OF EVALUATIONS": 99 px of letters in the ring's
+110 px opening, 5 px from the ring at the sides and 1.3 px at its corners). Same style (11 px mono, uppercase,
+0.05em tracking); the tracking is repeated on the label's left, since letter-spacing also follows the last letter and
+left the letters about 0.3 px left of centre. Measured on the letters themselves (`<reports_dir>/design_pass_2026-11-30/ring_label/`):
+at 1024, 1280 and 1440 px the percentage and the label each sit 26–27 px from the ring on both sides, within 0.5 px of
+centre, the label's corners 20 px inside the ring. The account rings ("PASS FIRST", "PAYOUT FIRST") get the same centring.

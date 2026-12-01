@@ -1457,6 +1457,9 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   it and focuses the first (the button keeps its dimmed look, `aria-disabled`; Settings' Save stays disabled); it
   unfolds and folds like the banners (`AutoHeight` 250 ms; fades 220 / 160 ms) and closes once nothing needs fixing.
   Calm: at once. Second synthetic panel on port 8735 for the owner's look at Performance (scratch, stopped by its PID).
+  (3) Monte Carlo's pass-rate ring: "OF EVALS" under the percentage (was "OF EVALUATIONS", 1.3 px from the ring at
+  its corners), same style; the ring label's tracking repeated on its left so the letters sit centred: both lines about
+  27 px from the ring on each side, within 0.5 px of centre at 1024, 1280 and 1440 px.
 - **Q-editor-smoothness (owner 2026-11-30; built 2026-11-30 on the synthetic panel, waiting for the owner's review;
   `docs/design/editor_smoothness.md`):** (1) the account editor's Live summary note ("The last numbers that parsed …")
   unfolds and folds like a banner (`AutoHeight`, 250 ms ease-out; fade in with the glide, fade out before the fold) and
