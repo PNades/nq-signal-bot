@@ -16,6 +16,7 @@ import { btn } from "@/components/ui/dialog";
 import { AccountCard } from "./AccountCard";
 import { AccountForm } from "./AccountForm";
 import type { AccountsData } from "./types";
+import { DUR, enter, exit } from "@/lib/motion";
 
 function subPath(): string | null {
   const seg = location.pathname.replace(/^\/+/, "").split("/");
@@ -34,8 +35,8 @@ function Swap({ k, dir, children }: { k: string; dir: number; children: ReactNod
       <motion.div key={k} custom={dir}
         variants={{
           enter: (d: number) => (animated ? { opacity: 0, x: d * SLIDE_PX } : { opacity: 1, x: 0 }),
-          center: { opacity: 1, x: 0, transition: { duration: animated ? 0.22 : 0, ease: [0, 0, 0.2, 1] } },
-          exit: (d: number) => (animated ? { opacity: 0, x: -d * SLIDE_PX, transition: { duration: 0.15, ease: [0.4, 0, 1, 1] } } : { opacity: 0, transition: { duration: 0 } }),
+          center: { opacity: 1, x: 0, transition: enter(DUR.base, animated) },
+          exit: (d: number) => (animated ? { opacity: 0, x: -d * SLIDE_PX, transition: exit(DUR.base) } : { opacity: 0, transition: { duration: 0 } }),
         }}
         initial="enter" animate="center" exit="exit" className="min-h-full" data-accounts-view={k}>
         {children}

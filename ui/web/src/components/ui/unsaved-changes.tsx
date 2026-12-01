@@ -13,8 +13,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { CircleCheck, CircleAlert, LoaderCircle, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BAR_BOTTOM, useDockLayout } from "@/shell/Shell";
+import { DUR, enter, exit } from "@/lib/motion";
 
-const SLIDE = { duration: 0.22, ease: [0, 0, 0.2, 1] as const };
+const SLIDE = enter(DUR.base);
 const BAR_HEIGHT = 44;
 
 export function UnsavedChanges({ open, count, saving, error, blocked, onSave, onReset, onDiscard, saveLabel = "Save", animated = true, note, idleLabel, resetLabel }: {
@@ -45,8 +46,8 @@ export function UnsavedChanges({ open, count, saving, error, blocked, onSave, on
         <motion.div role="status" aria-live="polite" data-unsaved data-bar-bottom={barBottom}
           initial={animated ? { opacity: 0, y: lift + 16, scale: 0.97 } : { opacity: 1, y: lift, scale: 1 }}
           animate={{ opacity: 1, y: lift, scale: 1 }}
-          exit={animated ? { opacity: 0, y: lift + 16, scale: 0.97 } : { opacity: 0, transition: { duration: 0 } }}
-          transition={animated ? { y: SLIDE, opacity: { duration: 0.18 }, scale: { duration: 0.18 } } : { duration: 0 }}
+          exit={animated ? { opacity: 0, y: lift + 16, scale: 0.97, transition: exit(DUR.base) } : { opacity: 0, transition: { duration: 0 } }}
+          transition={animated ? { y: SLIDE, opacity: enter(DUR.fast), scale: enter(DUR.fast) } : { duration: 0 }}
           className="fixed inset-x-0 z-[30] mx-auto flex w-fit max-w-[calc(100vw-32px)] items-center gap-3 rounded-full border border-line-strong bg-bg-3 py-1.5 pl-4 pr-1.5 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,.55)]"
           style={{ bottom: BAR_BOTTOM.low }}>
           <Icon className={cn("size-4 shrink-0", error || blocked ? "text-crit" : saving ? "animate-spin text-text-2" : count ? "text-warn" : "text-text-2")} aria-hidden="true" />

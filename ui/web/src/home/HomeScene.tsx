@@ -18,6 +18,7 @@ import { FlowTitle, useFontsReady } from "./flowTitle";
 import { cornerNodePos, layoutTitle, shiftLayout, solveLines, solveLinesSteps, type LineGeometry, type NodeAt, type NodeSlot, type TitleLayout } from "./titleLayout";
 import { bannerHeights, bannerTarget, onBannerTarget } from "@/shell/Banners";
 import { GLIDE_S, glideEase } from "@/lib/glide";
+import { EASE } from "@/lib/motion";
 
 interface HomeData {
   now_et: string;
@@ -410,7 +411,7 @@ export function HomeScene({ calm, onOpenPage, blocked }: {
               <motion.path key={skip ? "done" : "in"} d={d} fill="none" className={cn(lit ? "stroke-gold" : "stroke-gold/30", LINE_T)} strokeWidth={lit ? 1.3 : 1}
                 initial={{ pathLength: instant && here ? 1 : 0, opacity: instant && here ? (n.disabled ? 0.35 : 1) : 0 }}
                 animate={{ pathLength: here ? 1 : 0, opacity: here ? (n.disabled ? 0.35 : 1) : 0 }}
-                transition={{ duration: instant ? 0 : ret ? RET_LINE_S : LINE_DRAW_S, delay: instant || ret ? 0 : LINE_DELAY_S, ease: [0.3, 0, 0, 1] }} />
+                transition={{ duration: instant ? 0 : ret ? RET_LINE_S : LINE_DRAW_S, delay: instant || ret ? 0 : LINE_DELAY_S, ease: EASE.emphasized }} />
               )}
               {!calm && !n.disabled && (
                 <path d={d} fill="none" className={cn("cf-flowdash stroke-cream/55", lit && "cf-flowdash-lit")} strokeWidth={1.4} strokeDasharray="2 22" strokeLinecap="round"
@@ -441,7 +442,7 @@ export function HomeScene({ calm, onOpenPage, blocked }: {
               aria-label={`${n.name}${n.key ? ` (key ${n.key})` : ""}${n.disabled ? ", not available yet" : ""}`}
               initial={instant && here ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.85 }}
               animate={here ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.85 }}
-              transition={{ duration: instant ? 0 : ret ? RET_NODE_S : NODE_IN_S, ease: [0, 0, 0.2, 1] }}
+              transition={{ duration: instant ? 0 : ret ? RET_NODE_S : NODE_IN_S, ease: EASE.enter }}
               tabIndex={here ? 0 : -1}
               className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2 rounded-lg text-left"
               style={{ pointerEvents: here ? "auto" : "none" }}
@@ -470,9 +471,9 @@ export function HomeScene({ calm, onOpenPage, blocked }: {
                   style={{ left: shift, width: CARD_W, x: "-50%", transformOrigin: `${CARD_W / 2 - shift}px ${down ? "0%" : "100%"}`,
                     ...(down ? { top: HEADER_H / 2 } : { bottom: HEADER_H / 2 }) }}
                   initial={calm ? { opacity: 1 } : { opacity: 0, scale: CARD_SCALE_FROM, y: down ? -6 : 6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: calm ? 0 : CARD_IN_S, ease: [0, 0, 0.2, 1] } }}
+                  animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: calm ? 0 : CARD_IN_S, ease: EASE.enter } }}
                   exit={calm ? { opacity: 0, transition: { duration: 0 } }
-                    : { opacity: 0, scale: 0.97, y: down ? -3 : 3, transition: { duration: CARD_OUT_S, ease: [0.4, 0, 1, 1] } }}>
+                    : { opacity: 0, scale: 0.97, y: down ? -3 : 3, transition: { duration: CARD_OUT_S, ease: EASE.exit } }}>
                   {/* its own hover: a 2-px lift and a soft cream edge glow (a separate layer whose opacity changes) */}
                   <div className={cn("group/card relative cursor-pointer rounded-lg", !calm && "transition-transform duration-200 ease-out hover:-translate-y-0.5")} data-home-card-body>
                     <span aria-hidden="true" data-home-card-glow

@@ -1447,6 +1447,19 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   answered state and the append of a new answer). The record of the touches the preview cards showed comes from the
   preview round's card files (`preview_touches`), not from the answers, so they stay excluded from every real round:
   9,446 touches before and after, identical (test `test_deleting_preview_answers_keeps_their_touches_excluded`).
+- **Q-design-fixes-3 (owner 2026-11-30; the design pass's fixes, batch 3 of 3, built 2026-11-30 on the synthetic panel,
+  waiting for the owner's review; `docs/design/design_fixes_3.md`):** MASTER.md and the earlier decisions unchanged.
+  Performance's first draw (the slow frames after entering it): GPU raster on a cold GPU, ≈ 600 ms → ≈ 330 ms (its own
+  share ≈ 290 → ≈ 35 ms; ≈ 300 ms is the setup's fixed cost of any page change): the number tickers' fade mask only while
+  digits roll, the border beam without a CSS mask or CSS conic gradient (an opaque cover; the comets painted once on a
+  512-px canvas), the KPI sparklines' draw-in as a compositor wipe. (16) hover hints: the first after 450 ms, then, while
+  one is open or within 300 ms, the next at once with no entrance; dock labels: only the first after entering the dock
+  fades in. (17, 43) `ui/web/src/lib/motion.ts` holds MASTER §7's curves, durations, springs and the 70 % exit, used
+  everywhere instead of hand-typed values (the owner's Home glide stays in `lib/glide.ts`); exits shorter than entries;
+  Calm instant, critical banners at once; the global button transition in `@layer base` (a button's own transition
+  utilities win); the duplicated focus block removed. (25) Monte Carlo moves transform and opacity only, within 600 ms.
+  (26) the Review replay counts its 90-ms steps from elapsed time (it averaged 102 ms); the result card on MASTER's card
+  spring 260 / 22 (≈ 5 % overshoot, was 11 %).
 - **Q-design-fixes-2 (owner 2026-11-30; the design pass's fixes, batch 2 of 3, built 2026-11-30 on the synthetic panel,
   waiting for the owner's review; `docs/design/design_fixes_2.md`):** MASTER.md and the earlier decisions unchanged
   (the page's own Account menu still changes at once, owner). The emergency page's button is FLAT ALL, as everywhere

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DUR, enter, exit } from "@/lib/motion";
 
 // a menu row with its sub-label (py-1.5 + two lines)
 const MENU_ROW_PX = 48;
@@ -53,7 +54,7 @@ export function Menu<T extends string>({ value, options, onChange, icon, label, 
         className="flex h-8 items-center gap-2 rounded-sm border border-line-strong bg-bg-2 px-2.5 text-[13px] text-text-1" style={width ? { width } : undefined}>{icon}<span className="min-w-0 flex-1 truncate text-left">{cur?.name}</span><ChevronDown className="size-3.5 shrink-0 text-text-3" aria-hidden="true" /></button>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: animated ? 0.14 : 0 }}
+          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: exit(DUR.fast, animated) }} transition={enter(DUR.fast, animated)}
             className={cn("absolute z-40 mt-1 w-[min(270px,calc(100vw-32px))] overflow-hidden rounded-md border border-line-strong bg-bg-3 shadow-[0_12px_32px_rgba(0,0,0,.55)]", align === "center" ? "left-1/2 -translate-x-1/2" : align === "left" ? "left-0" : "right-0")}
             data-menu-box>
             {searchable && (

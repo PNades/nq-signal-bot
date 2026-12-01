@@ -19,6 +19,7 @@ import { btn } from "@/components/ui/dialog";
 import { FlipDiskDisplay } from "@/components/ui/flip-disk-matrix";
 import { OptionPicker, type PickGroup } from "@/components/ui/option-picker";
 import type { Entry, Flag, GameplanData, Range, Rules, Status, Uploaded } from "./types";
+import { DUR, enter, exit } from "@/lib/motion";
 
 export const gameplanUrl = (day?: string | null) => `/api/gameplan${day ? `?date=${encodeURIComponent(day)}` : ""}`;
 /** the day the page opens on: the address's ?date=, else the remembered one, else today */
@@ -129,7 +130,7 @@ export function GameplanPage() {
         <AutoHeight>
           <AnimatePresence initial={false} mode="popLayout">
             <motion.div key={data.date} className="flex flex-col gap-5" data-day-content={data.date}
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: animated ? 0.2 : 0, ease: "easeOut" }}>
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: exit(DUR.base, animated) }} transition={enter(DUR.base, animated)}>
               <Timeline rules={data.rules} nowMin={isToday ? now.min : null} />
               <Upload data={data} day={data.date} onParsed={accept} />
               {data.gameplan && <Parsed data={data} onChange={accept} />}

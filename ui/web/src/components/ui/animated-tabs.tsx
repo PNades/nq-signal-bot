@@ -7,6 +7,7 @@
 import { cn } from "@/lib/utils";
 import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useCallback, useId, useState } from "react";
+import { SPRING } from "@/lib/motion";
 
 export interface AnimatedTabsProps {
   activeTab?: string;
@@ -20,7 +21,8 @@ export interface AnimatedTabsProps {
   ariaLabel?: string;
 }
 
-const SPRING = { bounce: 0.05, duration: 0.25, type: "spring" as const };
+// the nav pill: MASTER §7's ui spring (lib/motion.ts)
+const PILL = SPRING.ui;
 
 export default function AnimatedTabs({
   tabs, activeTab: controlledActiveTab, defaultTab, onChange, variant = "underline", layoutId: customLayoutId, className, animated = true,
@@ -86,7 +88,7 @@ export default function AnimatedTabs({
                   variant === "segment" && "inset-0 rounded-xs border border-line-strong bg-bg-2",
                 )}
                 layout layoutId={layoutId} style={{ originY: "0px" }}
-                transition={shouldReduceMotion ? { duration: 0 } : SPRING}
+                transition={shouldReduceMotion ? { duration: 0 } : PILL}
               />
             )}
             {tab.icon ? <span className="relative z-10">{tab.icon}</span> : null}

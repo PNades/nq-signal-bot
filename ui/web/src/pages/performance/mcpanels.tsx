@@ -12,10 +12,19 @@ import { motion } from "motion/react";
 import { Spotlight } from "@/components/ui/spotlight";
 import { money0, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { DUR, EASE as MOTION_EASE } from "@/lib/motion";
 import { RangeBar, type Variant } from "./summaries";
 import type { AcctFan, PlanNumbers, Range } from "./types";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+// Motion (design pass 2026-11-30, finding 25): transform and opacity only (MASTER §7), on MASTER's emphasized curve, each
+// piece within 600 ms. The bars sit at their final widths and grow from the left (scaleX); the position label and knob
+// ride a track the bar's width, moved by translateX; the ring's arcs are drawn at their final lengths and turn into
+// place while they fade in. Before: width, left and flexBasis for 0.8-0.9 s, the ring's dash 0.9 s with delays up to
+// ~1.5 s, re-laying the cards out on every frame.
+const EASE = MOTION_EASE.emphasized;
+/** one piece's motion and the step between pieces drawn in turn (s); the last piece still ends by 0.6 s */
+const MC_S = DUR.number, MC_STEP_S = 0.08;
+const grow = (animated: boolean, delay = 0) => ({ duration: animated ? MC_S : 0, ease: EASE, delay: animated ? delay : 0 });
 const LABEL = "eyebrow truncate text-text-3";
 const p = (v: number | null | undefined) => (v === null || v === undefined ? "—" : pct(v));
 const rangeText = (r: Range | null | undefined, f: (v: number) => string = (v) => String(v)) =>
@@ -44,10 +53,11 @@ function Ring({ parts, center, sub, animated, size = 124 }: { parts: Part[]; cen
           const start = at; at += x.v;
           const len = Math.max(0, x.v - (parts.length > 1 ? 0.008 : 0));
           return (
+            // drawn at its length; it turns in from a quarter turn back while it fades in, the parts in turn
             <motion.circle key={x.label} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={x.color} strokeWidth={stroke} strokeLinecap="butt"
-              pathLength={1} strokeDashoffset={-start}
-              initial={animated ? { strokeDasharray: "0 1" } : false} animate={{ strokeDasharray: `${len} 1` }}
-              transition={{ duration: animated ? 0.9 : 0, ease: EASE, delay: animated ? start * 0.6 : 0 }} />
+              pathLength={1} strokeDashoffset={-start} strokeDasharray={`${len} 1`} style={{ transformBox: "view-box", originX: "50%", originY: "50%" }}
+              initial={animated ? { opacity: 0, rotate: -90 } : false} animate={{ opacity: 1, rotate: 0 }}
+              transition={grow(animated, Math.min(2, Math.round(start * 3)) * MC_STEP_S)} />
           );
         })}
       </svg>
@@ -66,9 +76,8 @@ function Partition({ parts, animated }: { parts: Part[]; animated: boolean }) {
     <div data-partition>
       <div className="flex h-3 gap-1 overflow-hidden rounded-full">
         {shown.map((x, i) => (
-          <motion.div key={x.label} className="h-full rounded-full" style={{ background: x.color }}
-            initial={animated ? { flexBasis: "0%" } : false} animate={{ flexBasis: `${x.v * 100}%` }}
-            transition={{ duration: animated ? 0.8 : 0, ease: EASE, delay: animated ? i * 0.12 : 0 }} />
+          <motion.div key={x.label} className="h-full rounded-full" style={{ background: x.color, flexBasis: `${x.v * 100}%`, originX: 0 }}
+            initial={animated ? { scaleX: 0 } : false} animate={{ scaleX: 1 }} transition={grow(animated, Math.min(2, i) * MC_STEP_S)} />
         ))}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -102,15 +111,19 @@ function Position({ floor, goal, goalLabel, balance, animated }: { floor: number
   return (
     <div data-position>
       <div className="relative h-6">
-        <motion.div className="absolute bottom-0 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-text-1"
-          initial={animated ? { left: "0%" } : false} animate={{ left: `${Math.min(88, Math.max(12, f * 100))}%` }} transition={{ duration: animated ? 0.9 : 0, ease: EASE }}>
-          today <span className="text-cream">{money0(balance)}</span></motion.div>
+        {/* a track as wide as the bar, moved by translateX (a percentage of its own width = of the bar) */}
+        <motion.div className="pointer-events-none absolute inset-0" initial={animated ? { x: "0%" } : false}
+          animate={{ x: `${Math.min(88, Math.max(12, f * 100))}%` }} transition={grow(animated)}>
+          <div className="absolute bottom-0 left-0 -translate-x-1/2 whitespace-nowrap font-mono text-[12px] text-text-1">
+            today <span className="text-cream">{money0(balance)}</span></div>
+        </motion.div>
       </div>
       <div className="relative mt-1 h-2.5 rounded-full bg-line-strong/40">
-        <motion.div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-crit/70 via-gold/80 to-ok/90"
-          initial={animated ? { width: "0%" } : false} animate={{ width: `${f * 100}%` }} transition={{ duration: animated ? 0.9 : 0, ease: EASE }} />
-        <motion.div className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg-2 bg-cream shadow-[0_0_0_3px_rgba(255,224,194,.18)]"
-          initial={animated ? { left: "0%" } : false} animate={{ left: `${f * 100}%` }} transition={{ duration: animated ? 0.9 : 0, ease: EASE }} />
+        <motion.div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-crit/70 via-gold/80 to-ok/90" style={{ width: `${f * 100}%`, originX: 0 }}
+          initial={animated ? { scaleX: 0 } : false} animate={{ scaleX: 1 }} transition={grow(animated)} />
+        <motion.div className="pointer-events-none absolute inset-0" initial={animated ? { x: "0%" } : false} animate={{ x: `${f * 100}%` }} transition={grow(animated)}>
+          <div className="absolute left-0 top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg-2 bg-cream shadow-[0_0_0_3px_rgba(255,224,194,.18)]" />
+        </motion.div>
       </div>
       <div className="mt-2 flex items-start justify-between gap-3 font-mono text-[12px]">
         <div><div className="text-text-3">floor</div><div className="text-crit">{money0(floor)}</div></div>
@@ -140,8 +153,8 @@ function Meter({ v, of, animated }: { v: number; of: number; animated: boolean }
   const f = Math.max(0, Math.min(1, v / Math.max(1, of)));
   return (
     <div className="relative h-2 rounded-full bg-line-strong/40" data-meter aria-hidden="true">
-      <motion.div className="absolute inset-y-0 left-0 rounded-full bg-gold/80" initial={animated ? { width: "0%" } : false}
-        animate={{ width: `${f * 100}%` }} transition={{ duration: animated ? 0.8 : 0, ease: EASE }} />
+      <motion.div className="absolute inset-y-0 left-0 rounded-full bg-gold/80" style={{ width: `${f * 100}%`, originX: 0 }} initial={animated ? { scaleX: 0 } : false}
+        animate={{ scaleX: 1 }} transition={grow(animated)} />
     </div>
   );
 }

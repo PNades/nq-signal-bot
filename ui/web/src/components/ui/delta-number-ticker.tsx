@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { DUR, EASE as M, EXIT_SHARE, cssEase } from "@/lib/motion";
 
 type DivProps = React.ComponentProps<"div">;
 export type DeltaDirection = "up" | "down";
@@ -26,9 +27,12 @@ type Formatter = { text: (value: number) => string; parts: ((value: number) => I
 type ChipState = { id: number; basis: number; abs: string | null; pct: string | null; trend: DeltaTrend; direction: DeltaDirection; from: string; leaving: boolean; animate: boolean };
 type GhostState = { id: number; text: string; out: boolean };
 
-const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
-const EASE_IN = "cubic-bezier(0.4, 0, 1, 1)";
-const EASE_FLIGHT = "cubic-bezier(0.65, 0, 0.35, 1)";
+// MASTER §7 curves (lib/motion.ts): the roll on the emphasized curve, leaving digits on the exit curve, the chip's
+// flight on the standard one
+const EASE = cssEase(M.emphasized);
+const EASE_IN = cssEase(M.exit);
+const EASE_FLIGHT = cssEase(M.standard);
+const FADE_MS = DUR.fast * 1000, NUMBER_MS = DUR.number * 1000;
 const STRIP = [..."01234567890123456789"];
 const TONE: { [trend in DeltaTrend]: string } = {
   good: "bg-chart-2/15 text-[color:color-mix(in_oklab,var(--color-chart-2)_75%,var(--color-foreground))]",
@@ -194,7 +198,7 @@ function Chip({ chip, reduced, valueRef, onGone }: ChipProps) {
   React.useLayoutEffect(() => {
     const node = ref.current;
     if (!node || !chip.animate || typeof node.animate !== "function") return;
-    if (reduced) { const fade = node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" }); return () => fade.cancel(); }
+    if (reduced) { const fade = node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: cssEase(M.enter) }); return () => fade.cancel(); }
     const to = node.getBoundingClientRect();
     const from = valueRef.current ? valueRef.current.getBoundingClientRect() : to;
     const dx = from.left - to.left, dy = from.bottom + 6 - to.top;
@@ -206,7 +210,7 @@ function Chip({ chip, reduced, valueRef, onGone }: ChipProps) {
         { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 6}px) scale(1.02)`, opacity: 1, boxShadow: lift, offset: 0.55 },
         { transform: "translate(0px, 0px) scale(1)", opacity: 1, boxShadow: rest },
       ],
-      { duration: 420, easing: EASE_FLIGHT },
+      { duration: NUMBER_MS, easing: EASE_FLIGHT },
     );
     animation.onfinish = () => setState("settled");
     return () => animation.cancel();
@@ -240,7 +244,7 @@ function Ghost({ ghost, reduced, onGone }: { ghost: GhostState; reduced: boolean
     const node = ref.current;
     if (!node || typeof node.animate !== "function") return;
     const animation = reduced
-      ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" })
+      ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: cssEase(M.enter) })
       : node.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "translateY(0px)" }], { duration: 300, delay: 120, easing: EASE, fill: "backwards" });
     return () => animation.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,7 +253,7 @@ function Ghost({ ghost, reduced, onGone }: { ghost: GhostState; reduced: boolean
     if (!ghost.out) return;
     const node = ref.current;
     if (!node || typeof node.animate !== "function") { onGone(ghost.id); return; }
-    const animation = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced ? 160 : 400, easing: "ease-in", fill: "forwards" });
+    const animation = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduced ? FADE_MS * EXIT_SHARE : NUMBER_MS * EXIT_SHARE, easing: EASE_IN, fill: "forwards" });
     animation.onfinish = () => onGone(ghost.id);
     return () => animation.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,6 +283,10 @@ export function DeltaNumberTicker({
   const [ghost, setGhost] = React.useState(null as GhostState | null);
   const [announce, setAnnounce] = React.useState("");
   const [hover, setHover] = React.useState(false);
+  // the fade mask at the strip's top and bottom only while digits roll: a static number needs none (each digit cell
+  // clips its own strip), and a mask is its own GPU render surface, the costliest part of Performance's first draw
+  // (≈ 150 ms of raster for the stats grid's numbers; design pass batch 3, owner 2026-11-30)
+  const [rolling, setRolling] = React.useState(false);
   const valueRef = React.useRef(null as HTMLSpanElement | null);
   const shownRef = React.useRef(value);
   const cellsRef = React.useRef(layout.byKey);
@@ -339,7 +347,8 @@ export function DeltaNumberTicker({
     }
     setAnnounce(sentence(basis));
     window.clearTimeout(settleTimer.current);
-    settleTimer.current = window.setTimeout(() => onSettle?.(value), reduced ? 0 : duration + stagger * Math.max(0, layout.digits - 1));
+    if (!reduced) setRolling(true);
+    settleTimer.current = window.setTimeout(() => { setRolling(false); onSettle?.(value); }, reduced ? 0 : duration + stagger * Math.max(0, layout.digits - 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, previousValue]);
 
@@ -363,7 +372,7 @@ export function DeltaNumberTicker({
       className={`group relative flex items-center justify-between gap-4 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
       <div className="min-w-0">
         {label && <span id={labelId} className="eyebrow block">{label}</span>}
-        <span ref={valueRef} aria-hidden="true" className={`relative mt-1 flex items-baseline whitespace-nowrap font-medium leading-[1.2] tracking-tight tabular-nums ${valueClassName}`} style={{ maskImage: MASK, WebkitMaskImage: MASK }}>
+        <span ref={valueRef} aria-hidden="true" className={`relative mt-1 flex items-baseline whitespace-nowrap font-medium leading-[1.2] tracking-tight tabular-nums ${valueClassName}`} style={rolling ? { maskImage: MASK, WebkitMaskImage: MASK } : undefined}>
           {lead.map(renderCell)}{leavingInt.map(renderLeaving)}{integer.map(renderCell)}{fraction.map(renderCell)}{leavingFrac.map(renderLeaving)}{tail.map(renderCell)}
         </span>
         <span className="block h-4 font-mono text-xs leading-4 text-muted-foreground/70 tabular-nums">

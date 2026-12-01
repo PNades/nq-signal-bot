@@ -9,9 +9,11 @@ import { isRiskControl, useInertBehind } from "@/lib/overlay";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "@/lib/utils";
+import { DUR, SPRING, exit, spring as springOf } from "@/lib/motion";
 
-const CELL = { type: "spring", stiffness: 520, damping: 34, mass: 0.45 } as const;
-const CROSSFADE = { type: "spring", stiffness: 260, damping: 34, mass: 0.8 } as const;
+// rows and the highlight move on MASTER §7's ui spring (lib/motion.ts)
+const CELL = SPRING.ui;
+const CROSSFADE = SPRING.ui;
 const BOUNDARY = /[\s\-_/.:]/;
 const ROW = 36;
 const GAP = 2;
@@ -195,8 +197,8 @@ export function CommandPalette({ items, onSelect, onDismiss, open, animated = tr
           <motion.div className="relative flex w-full justify-center"
             variants={{
               closed: animated ? { opacity: 0, scale: 0.97, y: 10 } : { opacity: 0 },
-              open: { opacity: 1, scale: 1, y: 0, transition: animated ? { type: "spring", stiffness: 420, damping: 36 } : { duration: 0 } },
-              gone: animated ? { opacity: 0, scale: 0.98, y: 6, transition: { duration: 0.15 } } : { opacity: 0, transition: { duration: 0 } },
+              open: { opacity: 1, scale: 1, y: 0, transition: springOf("ui", animated) },
+              gone: animated ? { opacity: 0, scale: 0.98, y: 6, transition: exit(DUR.base) } : { opacity: 0, transition: { duration: 0 } },
             }}>
             {surface}
           </motion.div>

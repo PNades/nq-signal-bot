@@ -13,28 +13,34 @@
 import { cn } from "@/lib/utils";
 import { AnimatePresence, type MotionValue, motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { DUR, enter, exit } from "@/lib/motion";
 
 export type DockItem = { id: string; title: string; icon: React.ReactNode; disabled?: boolean };
 
 const SLOT = 40, MAX_SCALE = 1.2, REACH = 150;
+// the magnification's follow spring (owner 2026-11-15: critically damped, a smooth sweep); not a transition, so not
+// one of MASTER §7's transition springs (lib/motion.ts)
 const SPRING = { stiffness: 380, damping: 32, mass: 0.5 };
 
 export function FloatingDock({ items, active, onPick, animated = true, className, trailing }: {
   items: DockItem[]; active?: string; onPick?: (id: string) => void; animated?: boolean; className?: string; trailing?: React.ReactNode;
 }) {
   const mouseX = useMotionValue(Infinity);
+  // warm labels (design pass 2026-11-30, finding 16): the first label after the pointer enters the dock plays its
+  // entrance; moving along the dock, the next one appears at once and the last one goes at once (no replay per icon)
+  const warm = useRef(false);
   // bumped when the pointer enters: each icon re-measures its centre then (the dock may have moved or morphed)
   const [epoch, setEpoch] = useState(0);
   return (
     <motion.nav
       aria-label="Pages"
-      onPointerEnter={() => setEpoch((e) => e + 1)}
+      onPointerEnter={() => { warm.current = false; setEpoch((e) => e + 1); }}
       onPointerMove={(e) => animated && mouseX.set(e.clientX)}
-      onPointerLeave={() => mouseX.set(Infinity)}
+      onPointerLeave={() => { warm.current = false; mouseX.set(Infinity); }}
       className={cn("mx-auto flex h-16 items-end gap-3 rounded-lg border border-white/[.08] bg-bg-2/70 px-3 pb-2.5 shadow-[0_18px_40px_rgba(0,0,0,.5)] backdrop-blur-md", className)}
     >
       {items.map((item) => (
-        <IconContainer mouseX={mouseX} epoch={epoch} key={item.id} item={item} active={item.id === active} onPick={onPick} animated={animated} />
+        <IconContainer mouseX={mouseX} epoch={epoch} key={item.id} item={item} active={item.id === active} onPick={onPick} animated={animated} warm={warm} />
       ))}
       {trailing && <span className="mb-1 h-8 w-px self-end bg-white/10" aria-hidden="true" />}
       {trailing}
@@ -42,7 +48,7 @@ export function FloatingDock({ items, active, onPick, animated = true, className
   );
 }
 
-function IconContainer({ mouseX, epoch, item, active, onPick, animated }: { mouseX: MotionValue<number>; epoch: number; item: DockItem; active: boolean; onPick?: (id: string) => void; animated: boolean }) {
+function IconContainer({ mouseX, epoch, item, active, onPick, animated, warm }: { mouseX: MotionValue<number>; epoch: number; item: DockItem; active: boolean; onPick?: (id: string) => void; animated: boolean; warm: { current: boolean } }) {
   const ref = useRef<HTMLDivElement>(null);
   const centre = useRef(-1e6);
   useLayoutEffect(() => {
@@ -55,13 +61,16 @@ function IconContainer({ mouseX, epoch, item, active, onPick, animated }: { mous
   // the label rides on top of the grown icon: lifted by the growth of its height (it grows from the bottom edge)
   const labelY = useTransform(scale, (s) => -(s - 1) * SLOT);
   const [hovered, setHovered] = useState(false);
+  // this label's entrance plays only when it is the first one since the pointer entered the dock
+  const [fresh, setFresh] = useState(true);
   return (
-    <div ref={ref} className="relative size-10 shrink-0" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+    <div ref={ref} className="relative size-10 shrink-0" onMouseEnter={() => { setFresh(!warm.current); warm.current = true; setHovered(true); }} onMouseLeave={() => setHovered(false)}>
       <AnimatePresence>
         {hovered && (
           <motion.div style={{ y: labelY }} className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2">
             // Calm: the label appears and goes at once (MASTER §8; design pass 2026-11-30, finding 14)
-            <motion.div initial={animated ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} exit={animated ? { opacity: 0, y: 2 } : { opacity: 0 }} transition={{ duration: animated ? 0.14 : 0 }}
+            <motion.div initial={animated && fresh ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }}
+              exit={animated && !warm.current ? { opacity: 0, y: 2, transition: exit(DUR.fast) } : { opacity: 0, transition: { duration: 0 } }} transition={enter(DUR.fast, animated)}
               className="w-fit whitespace-pre rounded-xs border border-line-strong bg-bg-3 px-2 py-0.5 text-[12px] text-text-1">
               {item.title}
             </motion.div>

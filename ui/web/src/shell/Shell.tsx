@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { AnimatePresence, motion } from "motion/react";
 import { Clock, Leaf, LayoutGrid, Minus, Sparkles, SunMoon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { spring as springOf } from "@/lib/motion";
 import { etClock } from "@/lib/format";
 import { useNow } from "@/lib/hooks";
 import { FloatingDock } from "@/components/ui/floating-dock";
@@ -142,7 +143,7 @@ function writeDockMin(v: boolean) {
 function Dock({ active, animated, minimized, onMinimized, onNavigate }: {
   active: PageId; animated: boolean; minimized: boolean; onMinimized: (v: boolean) => void; onNavigate: (p: PageId) => void;
 }) {
-  const spring = animated ? { type: "spring" as const, stiffness: 420, damping: 36 } : { duration: 0 };
+  const spring = springOf("ui", animated);
   const fade = (delay: number) => (animated ? { duration: 0.14, delay } : { duration: 0 });
   return (
     // the chrome layer (z 30, the top bar's; pages/shell.md): under every popover (40), so a dropdown's foot is never

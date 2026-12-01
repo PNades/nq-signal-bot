@@ -5,6 +5,7 @@
 // it never moves the layout.
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { EASE, cssEase } from "@/lib/motion";
 
 export function BusyBar({ busy, delay = 300, min = 400, label = "Loading", animated, className, ...rest }: {
   busy: boolean; delay?: number; min?: number; label?: string; animated: boolean; className?: string;
@@ -26,7 +27,7 @@ export function BusyBar({ busy, delay = 300, min = 400, label = "Loading", anima
   useEffect(() => {
     const el = sweep.current;
     if (!on || !animated || !el) return;
-    const a = el.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(250%)" }], { duration: 1100, iterations: Infinity, easing: "cubic-bezier(.4,0,.2,1)" });
+    const a = el.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(250%)" }], { duration: 1100, iterations: Infinity, easing: cssEase(EASE.standard) });
     return () => a.cancel();
   }, [on, animated]);
   return (

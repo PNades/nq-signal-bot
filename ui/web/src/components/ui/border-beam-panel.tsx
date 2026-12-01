@@ -9,6 +9,11 @@
 // into a CSS variable on the panel 60 times a second, restyling the panel and everything in it (≈ 230 ms of style work
 // per second, ≈ 300 ms of main-thread work in all, on the Trades table). The hover speed-up keeps its spring: a short
 // script loop runs only while the speed changes, setting the animation's playback rate. Same look, same speeds.
+// Batch 3 (the slow frames on entering Performance, owner 2026-11-30): the ring is no longer cut out by a CSS mask
+// (a mask needs its own render surface, ≈ 145 ms of GPU raster on the first draw); an opaque cover the panel's colour
+// sits inside the spinner instead, leaving the same 1.5-px band. And the gradient is painted at 512 px at most and
+// scaled up (a conic gradient only changes with the angle, so the band looks the same): 7-8× less to raster; it is
+// painted once on a 2D canvas, so the GPU sees a plain image (no gradient shader to set up on the first draw).
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -55,23 +60,41 @@ class Spring {
 }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const PARKED_ANGLE = 40;
+/** The painted gradient's side at most (px); the spinner is scaled up to the panel's diagonal. */
+const SPIN_TEXTURE_PX = 512;
 
-function comet(tail: string, head: string, tip: string, midAlpha: number, start: number) {
-  return [
-    `color-mix(in srgb, ${tail} 4%, transparent) ${start + 18}deg`,
-    `color-mix(in srgb, ${tail} ${midAlpha}%, transparent) ${start + 46}deg`,
-    `${head} ${start + 56}deg`, `${tip} ${start + 60}deg`, `transparent ${start + 63}deg`,
-  ].join(", ");
+// the comets: [colour, alpha 0-1, angle in degrees]; the tip is the colour mixed 30 % (26 % for the second) with white
+type Stop = [rgb: [number, number, number], alpha: number, deg: number];
+function cometStops(c: [number, number, number], midAlpha: number, tipMix: number, start: number): Stop[] {
+  const tip = c.map((v) => Math.round(v * tipMix + 255 * (1 - tipMix))) as [number, number, number];
+  return [[c, 0, start], [c, 0.04, start + 18], [c, midAlpha, start + 46], [c, 1, start + 56], [tip, 1, start + 60], [c, 0, start + 63]];
 }
-function ringGradient(beams: 1 | 2, colors: [string, string?] | undefined) {
-  const c0 = colors?.[0] ?? "var(--color-cream)";
-  const stops = ["transparent 0deg", comet(c0, c0, `color-mix(in srgb, ${c0} 30%, #ffffff)`, 55, 0)];
-  if (beams === 2) {
-    const c1 = colors?.[1] ?? "#d0945a";
-    stops.push("transparent 198deg", comet(c1, c1, `color-mix(in srgb, ${c1} 26%, #ffffff)`, 50, 198));
-  }
-  stops.push("transparent 360deg");
-  return `conic-gradient(from 0deg, ${stops.join(", ")})`;
+/** A CSS colour (a token or any colour) as r, g, b, read from the browser. */
+function rgbOf(css: string): [number, number, number] {
+  const el = document.createElement("span");
+  el.style.color = css;
+  document.body.appendChild(el);
+  const m = getComputedStyle(el).color.match(/[\d.]+/g)?.map(Number) ?? [255, 224, 194];
+  el.remove();
+  return [m[0], m[1], m[2]];
+}
+/** The comets painted once on a 2D canvas (as a plain image, the compositor only turns it): a CSS conic gradient made
+ *  the GPU set up a gradient shader on Performance's first draw (≈ 120 ms; batch 3). Angles as in CSS: 0 at the top,
+ *  clockwise. */
+function paintComets(canvas: HTMLCanvasElement, px: number, beams: 1 | 2, colors: [string, string?] | undefined) {
+  canvas.width = px; canvas.height = px;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const c0 = rgbOf(colors?.[0] ?? "var(--color-cream)");
+  const stops = cometStops(c0, 0.55, 0.3, 0);
+  if (beams === 2) stops.push(...cometStops(rgbOf(colors?.[1] ?? "#d0945a"), 0.5, 0.26, 198));
+  const g = ctx.createConicGradient(-Math.PI / 2, px / 2, px / 2);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  for (const [[r, gg, b], a, deg] of stops) g.addColorStop(Math.min(1, deg / 360), `rgba(${r},${gg},${b},${a})`);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.clearRect(0, 0, px, px);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, px, px);
 }
 
 export function BorderBeamPanel({
@@ -79,8 +102,8 @@ export function BorderBeamPanel({
   reducedMotion, className, style, ...props
 }: BorderBeamPanelProps) {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
-  const ringSpin = React.useRef<HTMLDivElement | null>(null);
-  const glowSpin = React.useRef<HTMLDivElement | null>(null);
+  const ringSpin = React.useRef<HTMLCanvasElement | null>(null);
+  const glowSpin = React.useRef<HTMLCanvasElement | null>(null);
   const systemReduced = useReducedMotion();
   const staticMode = reducedMotion === true || systemReduced;
   const onScreen = useVisibilityPause(rootRef);
@@ -90,6 +113,9 @@ export function BorderBeamPanel({
   liveRef.current = { idleSpeed, hoverSpeed };
   // the spinning square's side: the panel's diagonal, so the gradient covers every corner at any angle
   const [side, setSide] = React.useState(0);
+  // the painted square's scale up to the diagonal (read by the turn's keyframes)
+  const scaleRef = React.useRef(1);
+  scaleRef.current = side > SPIN_TEXTURE_PX ? side / SPIN_TEXTURE_PX : 1;
   React.useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
@@ -105,16 +131,17 @@ export function BorderBeamPanel({
   const animsRef = React.useRef<Animation[]>([]);
   const speedRef = React.useRef(new Spring(idleSpeed, 30, 11));
   React.useEffect(() => {
-    const els = [ringSpin.current, glowSpin.current].filter((e): e is HTMLDivElement => e !== null);
+    const els = [ringSpin.current, glowSpin.current].filter((e): e is HTMLCanvasElement => e !== null);
     if (staticMode) {
-      for (const e of els) e.style.transform = `translate(-50%, -50%) rotate(${PARKED_ANGLE}deg)`;
+      for (const e of els) e.style.transform = `translate(-50%, -50%) rotate(${PARKED_ANGLE}deg) scale(${scaleRef.current})`;
       return;
     }
     if (!animate) return;
     const turnMs = (360 / liveRef.current.idleSpeed) * 1000;
     const anims = els.map((e) => {
       e.style.transform = "";
-      const a = e.animate([{ transform: "translate(-50%, -50%) rotate(0deg)" }, { transform: "translate(-50%, -50%) rotate(360deg)" }],
+      const k = scaleRef.current;
+      const a = e.animate([{ transform: `translate(-50%, -50%) rotate(0deg) scale(${k})` }, { transform: `translate(-50%, -50%) rotate(360deg) scale(${k})` }],
         { duration: turnMs, iterations: Infinity, easing: "linear" });
       a.currentTime = ((((angleRef.current % 360) + 360) % 360) / 360) * turnMs;
       a.playbackRate = speedRef.current.x / liveRef.current.idleSpeed;
@@ -127,7 +154,7 @@ export function BorderBeamPanel({
       for (const a of anims) a.cancel();
       animsRef.current = [];
     };
-  }, [animate, staticMode]);
+  }, [animate, staticMode, side]);
   // hover speeds it up (and leaving slows it down) on the same spring as before: a short script loop runs only while
   // the speed is changing, setting the animations' playback rate
   const rampRef = React.useRef(0);
@@ -151,8 +178,11 @@ export function BorderBeamPanel({
     rampRef.current = requestAnimationFrame(frame);
   }, []);
   React.useEffect(() => () => cancelAnimationFrame(rampRef.current), []);
-  const gradient = React.useMemo(() => ringGradient(beams, colors), [beams, colors]);
-  const spin: React.CSSProperties = { width: side, height: side, background: gradient };
+  const tex = Math.max(1, Math.min(SPIN_TEXTURE_PX, side));
+  React.useLayoutEffect(() => {
+    for (const c of [ringSpin.current, glowSpin.current]) if (c) paintComets(c, tex, beams, colors);
+  }, [tex, beams, colors]);
+  const spin: React.CSSProperties = { width: tex, height: tex };
   return (
     <div
       ref={rootRef}
@@ -163,8 +193,8 @@ export function BorderBeamPanel({
         ["--mk-beam-radius" as string]: `${radius}px`, ["--mk-beam-pad" as string]: `${Math.max(1, thickness)}px`, ...style }}
       {...props}
     >
-      {glow ? <div aria-hidden="true" className="mk-beam-glow"><div ref={glowSpin} className="mk-beam-spin" style={spin} /></div> : null}
-      <div aria-hidden="true" className="mk-beam-ring"><div ref={ringSpin} className="mk-beam-spin" style={spin} /></div>
+      {glow ? <div aria-hidden="true" className="mk-beam-glow"><canvas ref={glowSpin} className="mk-beam-spin" style={spin} /></div> : null}
+      <div aria-hidden="true" className="mk-beam-ring"><canvas ref={ringSpin} className="mk-beam-spin" style={spin} /><div className="mk-beam-cover" /></div>
       {children}
     </div>
   );

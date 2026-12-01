@@ -34,6 +34,7 @@ import { AccountBreakdown } from "./AccountBreakdown";
 import { StatsBox, readVariant } from "./summaries";
 import { TradesTable, tradesUrl } from "./TradesTable";
 import type { AccountBrief, Notice, PerfPage, Unit } from "./types";
+import { DUR, enter, exit, move } from "@/lib/motion";
 
 const TABS = [
   { id: "equity", label: "Equity" }, { id: "drawdown", label: "Drawdown" }, { id: "montecarlo", label: "Monte Carlo" },
@@ -115,7 +116,7 @@ function DateRange({ start, end, onChange, animated }: { start: string | null; e
         <CalendarRange className="size-3.5 text-text-3" aria-hidden="true" />{text}</button>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: animated ? 0.14 : 0 }}
+          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: exit(DUR.fast, animated) }} transition={enter(DUR.fast, animated)}
             className="absolute right-0 z-40 mt-1 w-[280px] rounded-md border border-line-strong bg-bg-3 p-3 shadow-[0_12px_32px_rgba(0,0,0,.55)]" data-date-range>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-[12px] text-text-2">From<input type="date" value={s} onChange={(ev) => setS(ev.target.value)} className="mt-1 h-8 w-full rounded-sm border border-line-strong bg-bg-2 px-2 font-mono text-[12px] text-text-1 focus:border-cream" /></label>
@@ -287,7 +288,7 @@ export function PerformancePage() {
   };
 
   const stagger = { hidden: {}, show: { transition: { staggerChildren: animated ? 0.05 : 0 } } };
-  const item: Variants = { hidden: animated && !settled.current ? { opacity: 0, y: 8 } : { opacity: 1 }, show: { opacity: 1, y: 0, transition: { duration: animated ? 0.32 : 0, ease: [0.2, 0, 0, 1] as const } } };
+  const item: Variants = { hidden: animated && !settled.current ? { opacity: 0, y: 8 } : { opacity: 1 }, show: { opacity: 1, y: 0, transition: move(DUR.slow, animated) } };
 
   // active accounts first, then the archived ones (passed, failed, closed), all under "All accounts"
   const accs = data?.accounts ?? [];
@@ -334,7 +335,7 @@ export function PerformancePage() {
             right={<>
             <div className="relative flex w-[212px] justify-end" data-filter-slot>
               <AnimatePresence initial={false} mode="popLayout">
-                <motion.div key={realMode ? "account" : "plan"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: animated ? 0.2 : 0 }}>
+                <motion.div key={realMode ? "account" : "plan"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: exit(DUR.base, animated) }} transition={enter(DUR.base, animated)}>
                   {!realMode && planId && planOpts.length > 0 && (
                     <Menu value={planId} options={planOpts} onChange={setPlanId} onStep={stepPlan} maxVisible={5} width={212} icon={<Route className="size-3.5 text-text-3" aria-hidden="true" />} label="Plan" animated={animated} />
                   )}
@@ -420,7 +421,7 @@ export function PerformancePage() {
                 <AutoHeight>
                 <AnimatePresence initial={false} mode="popLayout">
                 <motion.div key={tab === "drawdown" || tab === "montecarlo" ? tab : `${tab}:${viewPhase}:${viewReal ? viewAccount : ""}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                  transition={{ duration: animated ? 0.2 : 0, ease: "easeOut" }} data-panel-content>
+                  transition={enter(DUR.base, animated)} data-panel-content>
                 {tab === "equity" && (
                   <div className="relative">
                     <div className="absolute right-0 top-0 z-20">

@@ -40,6 +40,7 @@ import { Dialog, btn } from "./components/ui/dialog";
 import { BusyBar } from "./components/ui/busy-bar";
 import { NavContext, preloadPath } from "./lib/nav";
 import { PagesFrame } from "./shell/page";
+import { DUR, EASE } from "@/lib/motion";
 
 declare global { interface Window { __cfMounted?: boolean } }
 
@@ -58,11 +59,12 @@ setInput("pointer");
 
 const EFFECTS_KEY = "creamflow.effects";
 // a page change's crossfade (the height glide under it is the tab switch's, 0.25 s)
-const PAGE_FADE_S = 0.24;
+const PAGE_FADE_S = DUR.base;
 // the page that leaves fades out where it is (owner 2026-11-16), quicker than the page that comes in rises (the
 // pre-change entrance: 320 ms, an 8-px rise), so it is gone before the shared footer's 250-ms glide ends
-const PAGE_OUT_S = 0.2, PAGE_IN_S = 0.32, PAGE_RISE_PX = 8;
-const PAGE_IN_EASE = [0.2, 0, 0, 1] as const;
+// (MASTER §8: the leaving page fades out 200 ms, the next rises 320 ms = --d-slow, on the standard curve)
+const PAGE_OUT_S = 0.2, PAGE_IN_S = DUR.slow, PAGE_RISE_PX = 8;
+const PAGE_IN_EASE = EASE.standard;
 function readEffects(): EffectsSetting {
   try { const v = localStorage.getItem(EFFECTS_KEY); if (v === "full" || v === "calm" || v === "auto") return v; } catch { /* storage blocked */ }
   return "auto";
@@ -291,14 +293,14 @@ function App() {
           {view === "home" ? (
             // PageMotion (shell/PageMotion.tsx): both clocks start once the next page's first frame is painted
             <PageMotion key="home" className="absolute inset-0" data-view="home" animated={animated} from={appeared.current ? { opacity: 0 } : undefined}
-              inS={PAGE_FADE_S} inEase="easeOut" outS={PAGE_OUT_S} outEase="easeOut">
+              inS={PAGE_FADE_S} inEase={EASE.enter} outS={PAGE_OUT_S} outEase={EASE.exit}>
               <div ref={homeShift} className="absolute inset-0" data-shift>
                 <HomeScene calm={!animated} onOpenPage={navigate} blocked={paletteOpen || shortcutsOpen || killOpen} />
               </div>
             </PageMotion>
           ) : (
             <PageMotion key="pages" className="min-h-full" data-pages="" animated={animated} from={appeared.current ? { opacity: 0 } : undefined}
-              inS={PAGE_FADE_S} inEase="easeOut" outS={PAGE_OUT_S} outEase="easeOut">
+              inS={PAGE_FADE_S} inEase={EASE.enter} outS={PAGE_OUT_S} outEase={EASE.exit}>
               <PagesFrame k={view}>
                 {/* each page plays its entrance when it is revealed (owner 2026-11-16: the data is already in place): it rises
                     in, and its own entrance (Performance's numbers rolling in, its staggered cards) runs as it mounts */}
@@ -306,7 +308,7 @@ function App() {
                   <PageMotion key={view} data-view={view} animated={animated}
                     // from Home the frame itself fades in, so the page only rises (a second fade would dim it twice)
                     from={prevView.current === "home" ? { y: PAGE_RISE_PX } : { opacity: 0, y: PAGE_RISE_PX }}
-                    inS={PAGE_IN_S} inEase={PAGE_IN_EASE} outS={PAGE_OUT_S} outEase="easeOut">
+                    inS={PAGE_IN_S} inEase={PAGE_IN_EASE} outS={PAGE_OUT_S} outEase={EASE.exit}>
                     {/* GlideOnKey moves this (not the page) to keep a leaving page's scroll and open the next at its top */}
                     <div data-shift>
                       {view === "accounts" ? <AccountsPage />

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DUR, enter, exit } from "@/lib/motion";
 
 export interface PickOption { value: string; label: ReactNode; note?: ReactNode; text?: string }
 export interface PickGroup { label?: string; options: PickOption[] }
@@ -66,8 +67,8 @@ export function OptionPicker({ value, groups, onChange, ariaLabel, trigger, anim
           <motion.div ref={panel} tabIndex={-1} role="listbox" aria-label={ariaLabel} aria-activedescendant={active >= 0 ? `${idBase}-${active}` : undefined}
             onKeyDown={onKey} onMouseLeave={() => setActive(-1)} data-option-list
             initial={animated ? { opacity: 0, y: -4 } : false} animate={{ opacity: 1, y: 0 }}
-            exit={animated ? { opacity: 0, y: -4, transition: { duration: 0.12 } } : { opacity: 0, transition: { duration: 0 } }}
-            transition={{ duration: animated ? 0.16 : 0 }}
+            exit={animated ? { opacity: 0, y: -4, transition: exit(DUR.fast) } : { opacity: 0, transition: { duration: 0 } }}
+            transition={enter(DUR.fast, animated)}
             className={cn("cf-bare-focus absolute top-full z-40 mt-1.5 overflow-y-auto rounded-md border border-line-strong bg-bg-3 py-1 shadow-[0_12px_32px_rgba(0,0,0,.55)] outline-none",
               align === "right" ? "right-0" : "left-0")}
             style={{ width, maxHeight: visible * ROW_PX + 8 }}>

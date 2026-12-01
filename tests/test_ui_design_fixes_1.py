@@ -115,7 +115,8 @@ def test_chart_edge_labels_are_never_cut():
 def test_calm_is_still():
     # finding 14: the dock label, the engine ping, CSS animations (reduced motion: once, never a 1-ms loop)
     dock = read("components/ui/floating-dock.tsx")
-    assert "transition={{ duration: animated ? 0.14 : 0 }}" in dock and "initial={animated ? { opacity: 0, y: 6 } : false}" in dock
+    # (batch 3: on the motion tokens; enter(..., animated) and the `animated &&` initial are instant in Calm)
+    assert "transition={enter(DUR.fast, animated)}" in dock and "initial={animated && fresh ? { opacity: 0, y: 6 } : false}" in dock
     assert 'pulse={pill.variant === "ok" && animated}' in read("shell/Shell.tsx")
     css = read("styles.css")
     assert '[data-effects="calm"] *, [data-effects="calm"] *::before, [data-effects="calm"] *::after { animation: none !important; }' in css
@@ -128,7 +129,8 @@ def test_the_day_panel_fits_the_window_and_closes_faster_than_it_opens():
     assert "const PANEL_MIN_PX = 360, PANEL_GAP_PX = 12;" in cal and "setPlace(placePanel());" in cal
     assert 'getPropertyValue("--dock-pad")' in cal and "main.scrollBy(" in cal
     assert "style={{ top: place?.top ?? 0, maxHeight: place?.maxH }}" in cal and "h-full w-[min(460px" not in cal
-    assert "transition: { duration: 0.175, ease: [0.4, 0, 1, 1] }" in cal and "duration: animated ? 0.25 : 0, ease: [0, 0, 0.2, 1]" in cal
+    # (batch 3: the motion tokens; exit() runs 70 % of the entry on the exit curve)
+    assert "x: 40, opacity: 0, transition: exit(DUR.base) }" in cal and "transition={enter(DUR.base, animated)}" in cal
 
 
 def test_popovers_draw_over_the_dock():
@@ -144,7 +146,7 @@ def test_popovers_draw_over_the_dock():
 def test_the_border_beam_turns_on_the_compositor():
     # finding 20: no per-frame style work; one Web Animations rotation per spinner
     beam = read("components/ui/border-beam-panel.tsx")
-    assert 'e.animate([{ transform: "translate(-50%, -50%) rotate(0deg)" }, { transform: "translate(-50%, -50%) rotate(360deg)" }]' in beam
+    assert 'e.animate([{ transform: `translate(-50%, -50%) rotate(0deg) scale(${k})` }, { transform: `translate(-50%, -50%) rotate(360deg) scale(${k})` }]' in beam
     assert 'setProperty("--mk-beam-a"' not in beam and "var(--mk-beam-a" not in beam
     assert "a.playbackRate = x / liveRef.current.idleSpeed" in beam
     css = read("styles.css")

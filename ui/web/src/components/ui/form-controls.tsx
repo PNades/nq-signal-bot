@@ -14,6 +14,7 @@ import { useId, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { CircleAlert, Info, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { spring } from "@/lib/motion";
 
 export interface FieldIssue { field: string; level: "error" | "warning" | "info"; message: string }
 
@@ -99,7 +100,7 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
             {sel && (
               <motion.span layoutId={layoutId} aria-hidden="true"
                 className="absolute inset-0 rounded-[5px] bg-white/[0.16] shadow-[0_0_0_0.5px_rgba(0,0,0,.4),inset_0_0.5px_0_rgba(255,255,255,.12),0_1px_2px_rgba(0,0,0,.3)]"
-                transition={animated ? { type: "spring", stiffness: 500, damping: 38, mass: 0.8 } : { duration: 0 }} />
+                transition={spring("ui", animated)} />
             )}
             <span className="relative z-10 flex items-center gap-1.5">{o.label}</span>
           </button>

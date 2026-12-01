@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { DotMatrixText } from "@/components/ui/dot-text";
 import { LogoMark } from "./brand";
+import { DUR, exit } from "@/lib/motion";
 
 const SPLASH_KEY = "creamflow.splashShown";
 let shownHere = false;
@@ -24,7 +25,7 @@ export function Splash({ animated, ready, onDone }: { animated: boolean; ready: 
   return (
     // below the top bar (52 px) and the ticker tape (28 px): KILL / FLAT ALL work from the first frame (pages/home.md)
     <motion.div className="fixed inset-x-0 bottom-0 top-[80px] z-[25] grid place-items-center bg-bg-0" aria-hidden="true" data-splash
-      initial={{ opacity: 1 }} animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: animated ? 0.22 : 0 }}
+      initial={{ opacity: 1 }} animate={{ opacity: leaving ? 0 : 1 }} transition={exit(DUR.slow, animated)}
       style={{ pointerEvents: leaving ? "none" : "auto" }}>
       <div className="flex flex-col items-center gap-5">
         <LogoMark size={56} />

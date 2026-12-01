@@ -49,6 +49,7 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0, 0, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
 }
 
 /* shadcn colour names used by the 21st.dev components, mapped onto the CreamFlow tokens (so a theme change
@@ -119,11 +120,6 @@ body {
    Buttons, switches, tabs, sliders and checkboxes keep the keyboard-only ring above. Unlayered, so it beats it. */
 input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]):focus-visible,
 textarea:focus-visible { outline: none; }
-/* text and number fields (owner 2026-11-18): no outline, for the mouse or the keyboard; the field's own border turns
-   cream instead (full cream: 7.1:1 against the unfocused border, 13:1 against the field), the only focus indicator.
-   Buttons, switches, tabs, sliders and checkboxes keep the keyboard-only ring above. Unlayered, so it beats it. */
-input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]):focus-visible,
-textarea:focus-visible { outline: none; }
 
 /* ── App-wide additions for the real panel (step 14) ───────────────────────────────────────────────────────── */
 /* z-index scale (design-system/pages/shell.md): base 0, sticky 10, sidebar 20, topbar 30, popover 40, dialog 50,
@@ -146,7 +142,12 @@ textarea:focus-visible { outline: none; }
 .cf-stale { color: var(--color-text-3); text-decoration: underline dashed; text-underline-offset: 3px; }
 /* press feedback (Full): every button scales a little while pressed; Calm turns transitions off */
 [data-effects="full"] button:not(:disabled):active { transform: scale(.98); }
-button { transition: color var(--d-fast) var(--ease-standard), background-color var(--d-fast) var(--ease-standard), border-color var(--d-fast) var(--ease-standard), transform var(--d-instant) var(--ease-standard); }
+/* buttons' default transition (colours on --d-fast, the press on --d-instant), in the base layer: a button's own
+   transition utilities win (unlayered, it overrode them, e.g. the calendar cells' 150-ms hover ran at 80 ms; design
+   pass 2026-11-30, finding 43) */
+@layer base {
+  button { transition: color var(--d-fast) var(--ease-standard), background-color var(--d-fast) var(--ease-standard), border-color var(--d-fast) var(--ease-standard), transform var(--d-instant) var(--ease-standard); }
+}
 [data-effects="calm"] * { transition-duration: 0ms !important; }
 /* Calm is still (design pass 2026-11-30, finding 14): no CSS animation runs (spinners, pings, pulses stand still); and
    under the OS's reduced motion an animation plays once, not forever (a 1-ms infinite spinner or ping strobed) */
@@ -185,7 +186,7 @@ button { transition: color var(--d-fast) var(--ease-standard), background-color 
   color: inherit; text-decoration: none; opacity: .78; background: none; border: 0; padding: 0;
   font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
   background-image: linear-gradient(currentColor, currentColor); background-size: 0% 1px;
-  background-repeat: no-repeat; background-position: 0 100%; transition: opacity .25s ease, background-size .35s cubic-bezier(.2,.7,.1,1);
+  background-repeat: no-repeat; background-position: 0 100%; transition: opacity var(--d-base) var(--ease-standard), background-size var(--d-slow) var(--ease-emphasized);
 }
 .hwf-col a:hover, .hwf-up:hover { opacity: 1; background-size: 100% 1px; }
 .hwf-col a:focus-visible, .hwf-up:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; opacity: 1; }
@@ -209,7 +210,12 @@ button { transition: color var(--d-fast) var(--ease-standard), background-color 
    gradient sits on a square spinner inside the ring and glow, turned by a compositor animation (design pass 2026-11-30) */
 .mk-beam .mk-beam-ring, .mk-beam .mk-beam-glow { position: absolute; inset: -1px; border-radius: var(--mk-beam-radius, 8px); pointer-events: none; overflow: hidden; }
 .mk-beam .mk-beam-spin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); will-change: transform; }
-.mk-beam .mk-beam-ring { padding: var(--mk-beam-pad, 1.5px); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; }
+/* the ring: the spinner shows only in the band outside an opaque cover the panel's colour (no CSS mask: a mask is its
+   own render surface, the slowest part of the first draw; batch 3, owner 2026-11-30). Inset -0.5 px + the 1.5-px band
+   = the same band as the masked ring, half a pixel further in. */
+/* z -1 in the panel's isolated stacking context: above its own background and border, under its content */
+.mk-beam .mk-beam-ring { inset: -0.5px; z-index: -1; }
+.mk-beam .mk-beam-cover { position: absolute; inset: var(--mk-beam-pad, 1.5px); border-radius: calc(var(--mk-beam-radius, 8px) - var(--mk-beam-pad, 1.5px)); background: var(--mk-beam-surface, var(--color-bg-2)); }
 .mk-beam .mk-beam-glow { filter: blur(14px); opacity: .28; z-index: -1; }
 
 /* Performance (owner 2026-11-16): calmer uppercase labels, smaller and lighter than the numbers */

@@ -10,6 +10,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Info } from "lucide-react";
 import { useAnimated } from "@/effects";
 import { cn } from "@/lib/utils";
+import { DUR, enter, exit } from "@/lib/motion";
 
 const GAP = 6, EDGE = 8;
 export const INFO_CLOSE_GRACE_MS = 140;   // icon → box: the pointer crosses the gap without closing it
@@ -91,7 +92,7 @@ export function InfoTip({ text, className, iconClassName }: { text: string; clas
               className="fixed z-[70] max-w-[320px] rounded-lg border border-line-strong bg-bg-3 px-3 py-2 text-[12px] leading-[18px] text-text-1 shadow-[0_8px_24px_rgba(0,0,0,.5)]"
               style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, visibility: pos ? "visible" : "hidden", originX: pos ? `${pos.ox}px` : 0.5, originY: pos?.oy ?? 0 }}
               initial={animated ? { opacity: 0, scale: 0.97 } : { opacity: 1 }} animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, transition: { duration: animated ? 0.08 : 0 } }} transition={{ duration: animated ? 0.12 : 0 }}>
+              exit={{ opacity: 0, transition: exit(DUR.fast, animated) }} transition={enter(DUR.fast, animated)}>
               {text}
             </motion.div>
           )}

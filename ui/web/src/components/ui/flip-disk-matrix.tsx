@@ -4,6 +4,7 @@
 // the flip without overshoot; `animated` off = Calm (discs snap at once); it updates only when its text changes
 // (no rAF loop). Never for risk information (a flip takes 0.6 s; pages/shell.md).
 import { memo, useMemo } from "react";
+import { EASE, cssEase } from "@/lib/motion";
 
 const GLYPHS: Record<string, number[]> = {
   "0": [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
@@ -49,7 +50,7 @@ const Disk = memo(({ on, animated }: { on: boolean; animated: boolean }) => (
       style={{
         transformStyle: "preserve-3d",
         transform: on ? "rotateX(180deg)" : "rotateX(0deg)",
-        transition: animated ? "transform 600ms cubic-bezier(.3,0,0,1)" : "none",
+        transition: animated ? `transform 600ms ${cssEase(EASE.emphasized)}` : "none",
       }}
     >
       <div className="absolute inset-0 rounded-full border border-white/[.04] bg-[#1c1c1c] shadow-[inset_0_2px_4px_rgba(0,0,0,.6)]" style={{ backfaceVisibility: "hidden" }} />

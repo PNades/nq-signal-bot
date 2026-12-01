@@ -15,9 +15,10 @@ import { ArrowUpRight } from "lucide-react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import {
   type ChangeEvent, type PointerEvent, type SyntheticEvent,
-  useCallback, useEffect, useId, useState, useSyncExternalStore,
+  useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
 } from "react";
 import { twMerge } from "tailwind-merge";
+import { EASE as MOTION_EASE, cssEase } from "@/lib/motion";
 
 function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)); }
 
@@ -62,7 +63,8 @@ const TURN = { down: "rotate-90", flat: "rotate-45", up: "rotate-0" } as const;
 const WORD = { down: "Down", flat: "No change", up: "Up" } as const;
 
 const [W, H, PAD] = [100, 40, 3];
-const EASE = [0.22, 1, 0.36, 1] as const;
+// MASTER §7: the roll, the morph and the draw-in on the emphasized curve (lib/motion.ts)
+const EASE = MOTION_EASE.emphasized;
 const INSTANT = { duration: 0 } as const;
 const tween = (duration: number) => ({ duration, ease: EASE });
 // ROLL and MORPH = MASTER §7 --d-number (400 ms); DRAW is the line's one-time draw-in
@@ -136,6 +138,18 @@ export function KpiTile({
     return () => roll.stop();
   }, [reduced, shown, target]);
 
+  // the one-time draw-in (Full only): both layers start a full width apart and meet, on the compositor
+  const wipeOuter = useRef<HTMLDivElement>(null);
+  const wipeInner = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const a = wipeOuter.current, b = wipeInner.current;
+    if (reduced || !a || !b || typeof a.animate !== "function") return;
+    const timing = { duration: DRAW.duration * 1000, easing: cssEase(EASE), fill: "backwards" as const };
+    const ra = a.animate([{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }], timing);
+    const rb = b.animate([{ transform: "translateX(100%)" }, { transform: "translateX(0)" }], timing);
+    return () => { ra.cancel(); rb.cancel(); };
+  }, [reduced, loading]);   // after a skeleton the line draws in when it first appears
+
   const pick = useCallback((event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - box.left) / Math.max(box.width, 1)) * W;
@@ -179,25 +193,28 @@ export function KpiTile({
           </div>
           <p className={CAPTION}>{point ? point.label : isEmpty ? "No data yet" : deltaLabel}</p>
           <div className={cn(SPARK, LINE_TONE[lineDirection(points)])} data-line={lineDirection(points)}>
+            {/* the draw-in is a wipe of two layers moving in opposite directions (the outer one clips, the inner one keeps the
+                line in place): the line is painted once and only moved, on the compositor. It was an SVG clip rectangle
+                growing for 900 ms, which re-rastered every sparkline on every frame of the page's entrance (design pass
+                batch 3, owner 2026-11-30: ≈ 90 ms of GPU raster on Performance's first draw). */}
+            <div ref={wipeOuter} className="size-full overflow-hidden"><div ref={wipeInner} className="size-full">
             <svg aria-hidden="true" className="block size-full touch-pan-y overflow-visible" onPointerDown={pick} onPointerMove={pick} preserveAspectRatio="none" viewBox={`0 0 ${W} ${H}`}>
               <defs>
                 <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
                   <stop offset="0" stopColor="currentColor" stopOpacity={0.2} />
                   <stop offset="1" stopColor="currentColor" stopOpacity={0} />
                 </linearGradient>
-                <clipPath id={`${id}-clip`}>
-                  <motion.rect animate={{ width: W + PAD * 2 }} height={H + PAD * 2} initial={{ width: reduced ? W + PAD * 2 : 0 }} key={String(reduced)} transition={reduced ? INSTANT : DRAW} x={-PAD} y={-PAD} />
-                </clipPath>
               </defs>
               {points.length < 2 ? (
                 <path className="stroke-current opacity-50 [stroke-dasharray:3_4]" d={`M${PAD} ${H / 2} H${W - PAD}`} vectorEffect="non-scaling-stroke" />
               ) : (
-                <g clipPath={`url(#${id}-clip)`}>
+                <g>
                   <motion.path animate={{ d: area }} fill={`url(#${id}-fill)`} initial={false} key={`area-${points.length}-${reduced}-${valueKey}`} transition={reduced ? INSTANT : MORPH} />
                   <motion.path animate={{ d: line }} fill="none" initial={false} key={`line-${points.length}-${reduced}-${valueKey}`} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} transition={reduced ? INSTANT : MORPH} vectorEffect="non-scaling-stroke" />
                 </g>
               )}
             </svg>
+            </div></div>
             {live && points.length > 1 && end ? (
               <span className={cn(DOT, "transition-[left,top] duration-500")} style={spot(end)}><span className={PING} /></span>
             ) : null}

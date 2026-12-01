@@ -8,6 +8,7 @@ import HalftoneWordmarkFooter from "@/components/ui/halftone-wordmark-footer";
 import { useAnimated } from "@/effects";
 import { cn } from "@/lib/utils";
 import type { PageDef } from "./pages";
+import { FOLD_EASE, FOLD_S, cssEase } from "@/lib/motion";
 
 /** Every page's column (design pass 2026-11-30, finding 11): one width and one gutter (MASTER §5: 24 px, 32 px from
  *  1440 px), so the title sits at the same place on every page and a page change never moves it sideways. Forms keep
@@ -201,10 +202,8 @@ function PageFooter() {
   );
 }
 
-// The fold's motion (shell/Banners.tsx): ~250 ms, ease-out
-const FOLD_S = 0.25;
-const FOLD_EASE = [0, 0, 0.2, 1] as const;
-// FOLD_EASE as a function (the page-change glide is driven frame by frame): cubic-bezier(0, 0, 0.2, 1), x solved by bisection
+// The fold's motion: FOLD_S / FOLD_EASE (lib/motion.ts: 250 ms on the enter curve)
+// FOLD_EASE as a function (the page-change glide is driven frame by frame): MASTER's enter curve, x solved by bisection
 function foldCurve(p: number) {
   const x = (t: number) => 3 * (1 - t) * t * t * FOLD_EASE[2] + t * t * t;
   const y = (t: number) => 3 * (1 - t) * t * t * FOLD_EASE[3] + t * t * t;
@@ -252,7 +251,7 @@ export function AutoHeight({ children, className }: { children: ReactNode; class
       if (fade.current && fade.current.playState === "running") return;
       // the footer fades a little while it glides: in when it comes up into view, out when it goes down
       const foot = document.querySelector("[data-page-footer]") as HTMLElement | null;
-      fade.current = foot?.animate({ opacity: next < prev ? [0.35, 1] : [1, 0.35, 1] }, { duration: FOLD_S * 1000, easing: "cubic-bezier(0, 0, 0.2, 1)" }) ?? null;
+      fade.current = foot?.animate({ opacity: next < prev ? [0.35, 1] : [1, 0.35, 1] }, { duration: FOLD_S * 1000, easing: cssEase(FOLD_EASE) }) ?? null;
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -266,7 +265,7 @@ export function AutoHeight({ children, className }: { children: ReactNode; class
       onTransitionRun={(e) => { if (own(e)) setMoving(true); }}
       onTransitionEnd={(e) => { if (own(e)) setMoving(false); }} onTransitionCancel={(e) => { if (own(e)) setMoving(false); }}
       style={{ overflow: moving && animated ? "hidden" : "visible", height: animated && h !== null ? h : "auto",
-        transition: animated && primed ? `height ${FOLD_S}s cubic-bezier(${FOLD_EASE.join(", ")})` : "none" }}>
+        transition: animated && primed ? `height ${FOLD_S}s ${cssEase(FOLD_EASE)}` : "none" }}>
       <div ref={inner} className="flow-root">{children}</div>
     </div>
   );

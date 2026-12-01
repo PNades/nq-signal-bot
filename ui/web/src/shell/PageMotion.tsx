@@ -16,7 +16,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { usePresence } from "motion/react";
 
-type Ease = readonly [number, number, number, number] | "easeOut";
+type Ease = readonly [number, number, number, number];
 export interface PageMotionProps {
   animated: boolean;
   /** where the entrance starts (opacity and the rise's offset); omitted = no entrance */
@@ -41,7 +41,7 @@ function bezier(x1: number, y1: number, x2: number, y2: number): Curve {
   const y = (t: number) => 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t;
   return (p) => { if (p <= 0) return 0; if (p >= 1) return 1; let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (x(m) < p) lo = m; else hi = m; } return y((lo + hi) / 2); };
 }
-const curveOf = (e: Ease): Curve => (e === "easeOut" ? bezier(0, 0, 0.58, 1) : bezier(e[0], e[1], e[2], e[3]));
+const curveOf = (e: Ease): Curve => bezier(e[0], e[1], e[2], e[3]);
 /** A frame-driven tween: `frame(progress)` each frame, time advancing at most STEP_MS a frame; returns a stop. */
 function tween(ms: number, curve: Curve, frame: (p: number) => void, done: () => void) {
   let t = 0, prev = 0, raf = 0;
