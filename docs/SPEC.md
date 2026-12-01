@@ -1447,6 +1447,15 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   answered state and the append of a new answer). The record of the touches the preview cards showed comes from the
   preview round's card files (`preview_touches`), not from the answers, so they stay excluded from every real round:
   9,446 touches before and after, identical (test `test_deleting_preview_answers_keeps_their_touches_excluded`).
+- **Q-editor-smoothness (owner 2026-11-30; built 2026-11-30 on the synthetic panel, waiting for the owner's review;
+  `docs/design/editor_smoothness.md`):** (1) the account editor's Live summary note ("The last numbers that parsed …")
+  unfolds and folds like a banner (`AutoHeight`, 250 ms ease-out; fade in with the glide, fade out before the fold) and
+  the numbers' dimming fades with it. (2) the unsaved-changes bar crossfades its icon, colour and label between states,
+  its width, note and buttons glide together (250 ms ease-out, one clock), and the buttons' enabled look fades. (3) the
+  bar sits 16 px above the open dock's border (was 38 px; the dock's hover labels draw over it) and follows the dock
+  on the dock's own spring when it is minimized or opened (Settings too). (4) form errors in plain words: each names the
+  field as the panel shows it and says how to fix it (`src/nqbot/accounts/messages.py`; pydantic's raw text never
+  reaches the form; the derived checks reworded the same way). Calm: all at once.
 - **Q-design-followup (owner 2026-11-30; the design pass follow-up, built 2026-11-30 on the synthetic panel, waiting for
   the owner's review; `docs/design/design_followup.md`):** (2) the motion back to b724fe9 (UI polish round 3) everywhere,
   kept in `ui/web/src/lib/motion.ts` with b724fe9's values (curves, durations by what moves, springs one by one; exits

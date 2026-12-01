@@ -220,7 +220,8 @@ const GLIDE_STEP_MS = 34;
  * glides into place with a slight fade instead of snapping. Only this block's height changes (its content keeps its own
  * size, so charts never resize); overflow is clipped only while it moves. Calm: at once.
  */
-export function AutoHeight({ children, className }: { children: ReactNode; className?: string }) {
+/** `footerFade`: the page footer dims while the height glides (a tab's content); off for a small fold inside a card. */
+export function AutoHeight({ children, className, footerFade = true }: { children: ReactNode; className?: string; footerFade?: boolean }) {
   const animated = useAnimated();
   const inner = useRef<HTMLDivElement>(null);
   const [h, setH] = useState<number | null>(null);
@@ -247,7 +248,7 @@ export function AutoHeight({ children, className }: { children: ReactNode; class
       const prev = last.current;
       last.current = next;
       setH(next);
-      if (prev === null || !animated || Math.abs(next - prev) < 8) return;
+      if (prev === null || !animated || !footerFade || Math.abs(next - prev) < 8) return;
       if (fade.current && fade.current.playState === "running") return;
       // the footer fades a little while it glides: in when it comes up into view, out when it goes down
       const foot = document.querySelector("[data-page-footer]") as HTMLElement | null;
@@ -257,7 +258,7 @@ export function AutoHeight({ children, className }: { children: ReactNode; class
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [animated]);
+  }, [animated, footerFade]);
   const own = (e: React.TransitionEvent) => e.target === e.currentTarget && e.propertyName === "height";
   return (
     // Calm: no set height at all, so a new size shows in the same frame as the new content

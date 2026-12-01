@@ -29,7 +29,9 @@ _TOKEN_RE = re.compile(r"[A-Za-z0-9]{24,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA
 
 
 class SecretRefused(ValueError):
-    pass
+    def __init__(self, message: str, where: str = "") -> None:
+        super().__init__(message)
+        self.where = where   # the field (path) holding it, for the plain message (accounts/messages.py)
 
 
 def refuse_secrets(value: Any, where: str = "") -> None:
@@ -37,7 +39,7 @@ def refuse_secrets(value: Any, where: str = "") -> None:
     if isinstance(value, str):
         if _URL_RE.search(value) or _TOKEN_RE.search(value) or "@" in value and "." in value.split("@")[-1]:
             raise SecretRefused(f"{where or 'a field'} looks like a URL, key or login; the panel file never holds "
-                                "secrets (put it in .env and store only the variable name)")
+                                "secrets (put it in .env and store only the variable name)", where)
     elif isinstance(value, dict):
         for k, v in value.items():
             refuse_secrets(v, f"{where}.{k}" if where else str(k))

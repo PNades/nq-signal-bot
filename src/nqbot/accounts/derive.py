@@ -24,7 +24,8 @@ from typing import Any
 from pydantic import ValidationError
 
 from nqbot import risk
-from nqbot.accounts.schema import Account
+from nqbot.accounts import messages
+from nqbot.accounts.schema import Account, SecretRefused
 
 # §6.1: NQ $20/pt ($5/tick), MNQ $2/pt ($0.50/tick), 4 ticks a point
 NQ_USD_PER_PT, MNQ_USD_PER_PT, TICK_PTS = 20.0, 2.0, 0.25
@@ -118,13 +119,16 @@ def derive(a: Account, settings: Mapping[str, Any]) -> Derived:
 
 
 def _pydantic_issues(e: ValidationError) -> list[Issue]:
+    """Pydantic's errors as plain messages naming the field and the fix (owner 2026-11-30; accounts/messages.py)."""
     out = []
     for err in e.errors():
-        loc = ".".join(str(x) for x in err.get("loc", ())) or "account"
-        msg = err.get("msg", "invalid").removeprefix("Value error, ")
-        if err.get("type") == "missing":
-            msg = "required"
-        out.append(Issue(loc, "error", msg))
+        exc = (err.get("ctx") or {}).get("error")
+        if isinstance(exc, SecretRefused):
+            field, msg = messages.secret(exc.where)
+        else:
+            field, msg = messages.plain(err)
+        if not any(i.field == field and i.message == msg for i in out):   # a union's branches give one message
+            out.append(Issue(field, "error", msg))
     return out
 
 
@@ -147,39 +151,42 @@ def validate(raw: dict[str, Any], others: list[dict[str, Any]], settings: Mappin
     except ValidationError as e:
         return None, _pydantic_issues(e)
     except ValueError as e:  # a secret refused before field parsing
-        return None, [Issue("account", "error", str(e))]
+        if isinstance(e, SecretRefused):
+            field_, msg = messages.secret(e.where)
+            return None, [Issue(field_, "error", msg)]
+        return None, [Issue("account", "error", f"This account: {e}")]
     cap = risk.risk_cap_usd(a.drawdown_usd, a.max_risk_fraction_divisor)
     if a.risk_usd_per_trade > cap + 1e-9:
-        issues.append(Issue("risk_usd_per_trade", "error", f"above drawdown ÷ {a.max_risk_fraction_divisor} = ${cap:,.2f}"))
+        issues.append(Issue("risk_usd_per_trade", "error", f"Risk per trade: lower it to ${cap:,.2f} or less (the drawdown ÷ {a.max_risk_fraction_divisor})"))
     if a.custom_risk_usd is not None and a.custom_risk_usd > cap + 1e-9:
-        issues.append(Issue("custom_risk_usd", "error", f"above drawdown ÷ {a.max_risk_fraction_divisor} = ${cap:,.2f}"))
+        issues.append(Issue("custom_risk_usd", "error", f"Risk per trade (Custom): lower it to ${cap:,.2f} or less (the drawdown ÷ {a.max_risk_fraction_divisor})"))
     if a.risk_profile == "custom" and a.custom_risk_usd is None:
-        issues.append(Issue("custom_risk_usd", "error", "required with the Custom profile"))
+        issues.append(Issue("custom_risk_usd", "error", "Risk per trade (Custom): required with the Custom profile; enter a dollar amount above $0"))
     if a.profit_cap_mode == "consistency":
         if a.profit_target_usd is None:
-            issues.append(Issue("profit_target_usd", "error", "required with a consistency rule"))
+            issues.append(Issue("profit_target_usd", "error", "Profit target: required with the consistency rule; enter the firm's profit target"))
         if a.consistency_pct is None:
-            issues.append(Issue("consistency_pct", "error", "required with a consistency rule"))
+            issues.append(Issue("consistency_pct", "error", "Consistency: required with the consistency rule; enter a percentage (e.g. 50 for 50 %)"))
     if a.phase == "evaluation" and a.stop_at_target and a.profit_target_usd is None:
-        issues.append(Issue("profit_target_usd", "error", "required when the account stops at its target"))
+        issues.append(Issue("profit_target_usd", "error", "Profit target: required when the account stops at its target; enter the target, or switch Stop at target off"))
     if a.dll_enabled and a.firm_daily_loss_limit_usd is None:
-        issues.append(Issue("firm_daily_loss_limit_usd", "error", "required when the daily loss limit is on"))
+        issues.append(Issue("firm_daily_loss_limit_usd", "error", "Firm's daily loss limit: required when the daily loss limit is on; enter it, or switch Daily loss limit off"))
     if a.drawdown_lock_trigger in ("first_payout", "floor_or_first_payout") and a.drawdown_lock_usd is None:
-        issues.append(Issue("drawdown_lock_usd", "error", "required with this lock trigger"))
+        issues.append(Issue("drawdown_lock_usd", "error", "Floor locks at: required with this lock trigger; enter the balance where the floor locks, or set Locks when to The floor gets there"))
     if a.drawdown_lock_usd is not None and a.drawdown_lock_usd <= a.start_balance_usd - a.drawdown_usd:
-        issues.append(Issue("drawdown_lock_usd", "error", f"must be above the starting floor ${a.start_balance_usd - a.drawdown_usd:,.0f}"))
+        issues.append(Issue("drawdown_lock_usd", "error", f"Floor locks at: enter a balance above the starting floor (${a.start_balance_usd - a.drawdown_usd:,.0f}), or leave it blank"))
     if a.payout_cap_group and a.payout_cap_group_usd is None:
-        issues.append(Issue("payout_cap_group_usd", "error", "required with a payout cap group"))
+        issues.append(Issue("payout_cap_group_usd", "error", "Group's cumulative cap: required with a payout cap group; enter the cap, or clear Payout cap group"))
     if a.payout_max_usd is not None and a.payout_min_usd is not None and a.payout_min_usd > a.payout_max_usd:
-        issues.append(Issue("payout_min_usd", "error", "above the maximum payout"))
+        issues.append(Issue("payout_min_usd", "error", f"Payout min: lower it to the payout max (${a.payout_max_usd:,.0f}) or less, or raise Payout max"))
     if a.max_minis == 0 and (a.max_micros == 0 or not a.allow_micros):
-        issues.append(Issue("max_minis", "error", "the account can't hold any contract"))
+        issues.append(Issue("max_minis", "error", "Max minis: the account can't hold any contract; allow at least 1 mini, or 1 micro with Micros allowed on"))
     names = [o.get("name") for o in others if o.get("name") != original_name]
     if a.name in names:
-        issues.append(Issue("name", "error", "another account already has this name"))
+        issues.append(Issue("name", "error", "Name: another account already has this name; pick a different one"))
     # warnings
     if a.dll_enabled and a.bot_daily_loss_cap_usd and a.firm_daily_loss_limit_usd and a.bot_daily_loss_cap_usd > a.firm_daily_loss_limit_usd:
-        issues.append(Issue("bot_daily_loss_cap_usd", "warning", f"above the firm's DLL (${a.firm_daily_loss_limit_usd:,.0f}): the firm's limit stops the day first"))
+        issues.append(Issue("bot_daily_loss_cap_usd", "warning", f"Bot daily loss cap: above the firm's daily loss limit (${a.firm_daily_loss_limit_usd:,.0f}), so the firm's limit stops the day first; lower it, or leave it blank"))
     limit = FIRM_ACCOUNT_LIMITS.get(a.firm)
     # only accounts still running count: a finished one (passed, failed, closed; owner 2026-11-16) no longer holds a place
     if limit and a.active and not a.draft and not a.demo and a.status == "active":
@@ -187,24 +194,24 @@ def validate(raw: dict[str, Any], others: list[dict[str, Any]], settings: Mappin
                 and o.get("active", True) and not o.get("draft") and not o.get("demo") and (o.get("status") or "active") == "active"]
         count = 1 + a.copied_accounts + sum(1 + int(o.get("copied_accounts") or 0) for o in same)
         if count > limit:
-            issues.append(Issue("firm", "warning", f"{count} {a.firm} accounts (copies counted): the firm allows {limit} at once"))
+            issues.append(Issue("firm", "warning", f"Firm: {count} {a.firm} accounts (copies counted); the firm allows {limit} at once"))
     # webhooks: two active accounts must not resolve to the same URL (values compared, never shown)
     hooks = webhooks()
     if not hooks:
-        issues.append(Issue("traderspost_webhook_env", "info", "same-URL check not available on this machine (no TP_WEBHOOK_* in its .env; it works on the laptop from step 21)"))
+        issues.append(Issue("traderspost_webhook_env", "info", "Webhook variable: same-URL check not available on this machine (no TP_WEBHOOK_* in its .env; it works on the laptop from step 21)"))
     elif a.active and a.traderspost_webhook_env:
         mine = hooks.get(a.traderspost_webhook_env)
         if mine is None:
-            issues.append(Issue("traderspost_webhook_env", "warning", f"{a.traderspost_webhook_env} is not set in this machine's .env"))
+            issues.append(Issue("traderspost_webhook_env", "warning", f"Webhook variable: {a.traderspost_webhook_env} is not set in this machine's .env; add it there, or check the name"))
         else:
             for o in others:
                 if o.get("name") in (a.name, original_name) or not o.get("active", True) or o.get("draft"):
                     continue
                 env = o.get("traderspost_webhook_env")
                 if env and hooks.get(env) == mine:
-                    issues.append(Issue("traderspost_webhook_env", "error", f"resolves to the same URL as account {o.get('name')}'s {env}"))
+                    issues.append(Issue("traderspost_webhook_env", "error", f"Webhook variable: the same URL as account {o.get('name')}'s {env}; give each account its own webhook"))
     if a.draft:
-        issues.append(Issue("draft", "info", "draft: not traded or simulated until you check it and save it as checked"))
+        issues.append(Issue("draft", "info", "Draft: not traded or simulated until you check it and save it as checked"))
     order = {"error": 0, "warning": 1, "info": 2}
     issues.sort(key=lambda i: order[i.level])
     return a, issues

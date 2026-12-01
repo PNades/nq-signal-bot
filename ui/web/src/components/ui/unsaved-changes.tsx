@@ -14,12 +14,12 @@
 //   and went at once on close. Now it slides and fades in and out on its own (b724fe9's motion: 220-ms slide on the
 //   ease-out curve, 180-ms fade and scale), also when the editor or the page it belongs to leaves; and its width
 //   glides between its states (unsaved, field to fix, draft) with the height glide's 250-ms ease-out.
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { AnimatePresence, animate as animateValue, motion, useIsPresent, useMotionValue } from "motion/react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { CircleCheck, CircleAlert, LoaderCircle, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BAR_BOTTOM, useDockLayout } from "@/shell/Shell";
-import { EASE, FOLD_EASE, FOLD_S, T } from "@/lib/motion";
+import { EASE, FOLD_EASE, FOLD_S, SPRING, T, cssEase, tw } from "@/lib/motion";
 
 const SLIDE = { duration: T.barSlide, ease: EASE.enter };
 const BAR_HEIGHT = 44;
@@ -90,55 +90,102 @@ function Bar({ count, saving, error, blocked, onSave, onReset, onDiscard, saveLa
   // the width glides between the bar's states: the pill is as wide as its content (+ its border), set before the first
   // paint, then every change glides (a page's state can settle a frame after the bar opens: it glides during the fade-in)
   const content = useRef<HTMLDivElement>(null);
-  const width = useMotionValue<number | "auto">("auto");
+  const pill = useRef<HTMLDivElement>(null);
+  const target = useRef<number | null>(null);
+  // measured right after every render and whenever the content resizes on its own (fonts); the glide is a Web
+  // Animation like the contents' (below), so both start on the same frame and clock and the buttons stay inside
+  const fitWidth = useRef(() => {});
+  fitWidth.current = () => {
+    const el = content.current, box = pill.current;
+    if (!el || !box) return;
+    // offsetWidth: the layout width, unscaled by the entrance's scale (whole pixels; the content ends in 6 px of padding)
+    const next = el.offsetWidth + 2;
+    if (next === target.current) return;
+    const first = target.current === null;
+    target.current = next;
+    const from = parseFloat(getComputedStyle(box).width);   // where it shows now, a glide still running included
+    box.getAnimations().forEach((a) => a.cancel());
+    box.style.width = `${next}px`;
+    if (first || !animated || !Number.isFinite(from)) return;
+    box.animate([{ width: `${from}px` }, { width: `${next}px` }], { duration: FOLD_S * 1000, easing: cssEase(FOLD_EASE) });
+  };
+  useLayoutEffect(() => { fitWidth.current(); });
   useLayoutEffect(() => {
     const el = content.current;
     if (!el) return;
-    let first = true;
-    const measure = () => {
-      // offsetWidth: the layout width, unscaled by the entrance's scale (whole pixels; the content ends in 6 px of padding)
-      const next = el.offsetWidth + 2;
-      if (first || !animated) { width.set(next); first = false; return; }
-      animateValue(width, next, { duration: FOLD_S, ease: FOLD_EASE });
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => fitWidth.current());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [animated, width]);
+  }, []);
+  // after its entrance, the bar follows the dock (opened, minimized) on the dock's own spring (owner 2026-11-30)
+  const [entered, setEntered] = useState(!animated);
+  // a change of state (unsaved, field to fix, draft, saving): the icon (and its colour) and the label crossfade, and
+  // the note and the buttons glide to their new places on the width's own curve (a FLIP on their layout positions,
+  // which the entrance's scale doesn't touch), so nothing inside the bar snaps (owner 2026-11-30)
+  const stateKey = `${error ? "e" : saving ? "s" : blocked ? "b" : count ? "c" : "i"}|${label}`;
+  const noteRef = useRef<HTMLSpanElement>(null);
+  const buttonsRef = useRef<HTMLSpanElement>(null);
+  const lastX = useRef<(number | null)[]>([]);
+  useLayoutEffect(() => {
+    const els = [noteRef.current, buttonsRef.current];
+    const xs = els.map((el) => (el ? el.offsetLeft : null));
+    const prev = lastX.current;
+    lastX.current = xs;
+    if (!animated) return;
+    els.forEach((el, i) => {
+      const a = prev[i], b = xs[i];
+      if (!el || a == null || b == null || Math.abs(a - b) < 0.5) return;
+      // from where it shows now (a glide still running included) to its new place
+      const t = getComputedStyle(el).transform;
+      const now = t && t !== "none" ? new DOMMatrixReadOnly(t).m41 : 0;
+      el.getAnimations().forEach((x) => x.cancel());
+      el.animate([{ transform: `translateX(${a - b + now}px)` }, { transform: "translateX(0)" }], { duration: FOLD_S * 1000, easing: cssEase(FOLD_EASE) });
+    });
+  });
+  // the buttons' enabled look (opacity) fades instead of switching (the app's button rule moves colours only)
+  const btnFade = { transition: `opacity ${T.panel}s ${cssEase(EASE.enter)}, color ${T.barFade}s, background-color ${T.barFade}s, border-color ${T.barFade}s` };
   return (
     <motion.div role="status" aria-live="polite" data-unsaved data-bar-bottom={barBottom}
       initial={animated ? { opacity: 0, y: lift + 16, scale: 0.97 } : { opacity: 1, y: lift, scale: 1 }}
       animate={{ opacity: 1, y: lift, scale: 1 }}
-      exit={animated ? { opacity: 0, y: lift + 16, scale: 0.97 } : { opacity: 0, transition: { duration: 0 } }}
-      transition={animated ? { y: SLIDE, opacity: { duration: T.barFade }, scale: { duration: T.barFade } } : { duration: 0 }}
+      exit={animated ? { opacity: 0, y: lift + 16, scale: 0.97, transition: { y: SLIDE, opacity: { duration: T.barFade }, scale: { duration: T.barFade } } } : { opacity: 0, transition: { duration: 0 } }}
+      transition={animated ? { y: entered ? SPRING.dock : SLIDE, opacity: { duration: T.barFade }, scale: { duration: T.barFade } } : { duration: 0 }}
+      onAnimationComplete={() => { if (present) setEntered(true); }}
       className="fixed inset-x-0 z-[30] mx-auto flex w-fit max-w-[calc(100vw-32px)] justify-center"
       style={{ bottom: BAR_BOTTOM.low, pointerEvents: present ? undefined : "none" }}>
-      <motion.div className="flex justify-center overflow-hidden rounded-full border border-line-strong bg-bg-3 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,.55)]"
-        style={{ width }}>
+      <div ref={pill} className="flex justify-start overflow-hidden rounded-full border border-line-strong bg-bg-3 text-[13px] shadow-[0_12px_32px_rgba(0,0,0,.55)]">
         <div ref={content} className="flex w-max shrink-0 items-center gap-3 py-1.5 pl-4 pr-1.5">
-          <Icon className={cn("size-4 shrink-0", error || blocked ? "text-crit" : saving ? "animate-spin text-text-2" : count ? "text-warn" : "text-text-2")} aria-hidden="true" />
+          <span className="relative flex items-center">
+            <AnimatePresence initial={false} mode="popLayout">
+              <motion.span key={stateKey} className="flex items-center gap-3" data-bar-state={stateKey.split("|")[0]}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={tw(T.panel, animated)}>
+                <Icon className={cn("size-4 shrink-0", error || blocked ? "text-crit" : saving ? "animate-spin text-text-2" : count ? "text-warn" : "text-text-2")} aria-hidden="true" />
+                <span className="whitespace-nowrap text-text-1">{label}</span>
+              </motion.span>
+            </AnimatePresence>
+          </span>
           {/* the dot is its own element (owner 2026-11-18) in a group with its own gap, so the space is the same on both
               sides of it, about as wide as around the app's other separators */}
-          <span className="flex items-center gap-1.5">
-            <span className="whitespace-nowrap text-text-1">{label}</span>
-            {note && <span className="hidden text-text-3 min-[1200px]:inline" aria-hidden="true" data-sep>·</span>}
-            {note && <span className="hidden whitespace-nowrap text-text-3 min-[1200px]:inline">{note}</span>}
-          </span>
-          <span className="ml-2 flex items-center gap-1.5">
+          {note && (
+            <span ref={noteRef} className="-ml-1.5 hidden items-center gap-1.5 min-[1200px]:flex">
+              <span className="text-text-3" aria-hidden="true" data-sep>·</span>
+              <span className="whitespace-nowrap text-text-3">{note}</span>
+            </span>
+          )}
+          <span ref={buttonsRef} className="ml-2 flex items-center gap-1.5">
             <button type="button" onClick={onReset} disabled={saving || count === 0} data-reset
               data-hint="Undo every unsaved change and stay here"
-              className="h-8 rounded-full border border-line-strong bg-bg-2 px-3.5 text-[13px] text-text-1 hover:border-text-3 disabled:cursor-not-allowed disabled:opacity-45">{resetLabel ?? (onDiscard ? "Undo changes" : "Reset")}</button>
+              style={btnFade} className="h-8 rounded-full border border-line-strong bg-bg-2 px-3.5 text-[13px] text-text-1 hover:border-text-3 disabled:cursor-not-allowed disabled:opacity-45">{resetLabel ?? (onDiscard ? "Undo changes" : "Reset")}</button>
             {onDiscard && (
               <button type="button" onClick={onDiscard} disabled={saving} data-discard
                 data-hint="Undo every unsaved change and close the editor"
                 className="h-8 rounded-full px-3 text-[13px] text-text-2 underline-offset-4 hover:text-text-1 hover:underline disabled:opacity-45">Discard and close</button>
             )}
-            <button type="button" onClick={onSave} disabled={saving || !!blocked} data-save
+            <button type="button" onClick={onSave} disabled={saving || !!blocked} data-save style={btnFade}
               className="h-8 rounded-full bg-cream px-4 text-[13px] font-semibold text-[#081a1b] hover:bg-[#fff0e0] disabled:cursor-not-allowed disabled:opacity-45">{saveLabel}</button>
           </span>
         </div>
-      </motion.div>
+      </div>
     </motion.div>
   );
 }

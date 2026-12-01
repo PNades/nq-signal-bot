@@ -115,8 +115,9 @@ def test_one_unsaved_bar_outside_the_pages():
     bar = read("components/ui/unsaved-changes.tsx")
     assert "export function UnsavedBarHost()" in bar and "useSyncExternalStore(subscribe, snapshot, snapshot)" in bar
     assert "const open = props.open && present && !leaving;" in bar and "return null;" in bar
-    assert "transition={animated ? { y: SLIDE, opacity: { duration: T.barFade }, scale: { duration: T.barFade } } : { duration: 0 }}" in bar
-    assert "animateValue(width, next, { duration: FOLD_S, ease: FOLD_EASE });" in bar and "if (first || !animated) { width.set(next);" in bar
+    # (2026-11-30, account editor smoothness: after its entrance the bar follows the dock on the dock's spring)
+    assert "transition={animated ? { y: entered ? SPRING.dock : SLIDE, opacity: { duration: T.barFade }, scale: { duration: T.barFade } } : { duration: 0 }}" in bar
+    assert "box.animate([{ width: `${from}px` }, { width: `${next}px` }], { duration: FOLD_S * 1000, easing: cssEase(FOLD_EASE) });" in bar
     main = read("main.tsx")
     assert main.count("<UnsavedBarHost />") == 1 and main.count("<PagePresence>") == 2
     assert main.index("<UnsavedBarHost />") < main.index("{ready && (")

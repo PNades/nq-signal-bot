@@ -7,7 +7,9 @@ import { ArrowLeft, BookmarkPlus, CircleAlert, Clock, Trash2 } from "lucide-reac
 import { ApiError, postJson } from "@/lib/api";
 import { money, money0 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { PAGE_COLUMN } from "@/shell/page";
+import { AutoHeight, PAGE_COLUMN } from "@/shell/page";
+import { AnimatePresence, motion } from "motion/react";
+import { EASE, T, tw } from "@/lib/motion";
 import { useAnimated } from "@/effects";
 import { registerLeaveGuard } from "@/lib/leave-guard";
 import { notify } from "@/lib/notify";
@@ -297,7 +299,7 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
           className="border-l-2 border-crit bg-crit/10 px-4 py-3 text-[13.5px] outline-none" role="alert">
           <div className="font-semibold text-text-1">{saveError}</div>
           {errors.length > 0 && <ul className="m-0 mt-1.5 list-none p-0">{errors.map((i, k) => (
-            <li key={k}><a href={`#fld-${i.field}`} className="text-crit underline underline-offset-2" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>(`[data-field="fld-${i.field}"] input, [data-field="fld-${i.field}"] button`)?.focus(); }}>{i.field}: {i.message}</a></li>
+            <li key={k}><a href={`#fld-${i.field}`} className="text-crit underline underline-offset-2" onClick={(e) => { e.preventDefault(); document.querySelector<HTMLElement>(`[data-field="fld-${i.field}"] input, [data-field="fld-${i.field}"] button`)?.focus(); }}>{i.message}</a></li>
           ))}</ul>}
         </div>
       )}
@@ -359,9 +361,22 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
         {/* the sticky summary: what the account's rules give, live as you type (server-computed) */}
         <aside className="min-[1200px]:sticky min-[1200px]:top-6 h-fit rounded-md border border-line-strong/70 bg-bg-2 p-5" aria-label="Live summary" data-summary>
           <div className="eyebrow">Live summary</div>
-          {stale && <p className="m-0 mt-2 text-[12px] text-warn" data-summary-stale>The last numbers that parsed: fix the marked fields to update them.</p>}
+          {/* the note unfolds and folds like a banner (owner 2026-11-30): it fades in while its space glides open (250 ms,
+              ease-out), and fades out before its space glides shut, so the numbers below glide instead of jumping; the
+              numbers' dimming fades with it. Calm: at once. */}
+          <AutoHeight footerFade={false}>
+            <AnimatePresence initial={false}>
+              {stale && (
+                <motion.p key="stale" className="m-0 pt-2 text-[12px] text-warn" data-summary-stale
+                  initial={{ opacity: 0 }} animate={{ opacity: 1, transition: tw(T.bannerFade, animated, EASE.enter) }}
+                  exit={{ opacity: 0, transition: tw(T.bannerOutFade, animated, EASE.exit) }}>
+                  The last numbers that parsed: fix the marked fields to update them.</motion.p>
+              )}
+            </AnimatePresence>
+          </AutoHeight>
           {!d ? <p className="mt-3 text-[13px] text-text-3">The account doesn't parse yet: fix the marked fields.</p> : (
-            <dl className={cn("m-0 mt-3 flex flex-col gap-4", stale && "opacity-45")} aria-busy={stale || undefined}>
+            <motion.dl className="m-0 mt-3 flex flex-col gap-4" aria-busy={stale || undefined} initial={false}
+              animate={{ opacity: stale ? 0.45 : 1 }} transition={stale ? tw(T.bannerFade, animated, EASE.enter) : tw(T.bannerOutFade, animated, EASE.exit)}>
               <div><dt className={SUM_LABEL}>Daily profit limit</dt><dd className={SUM_VALUE}>{d.daily_profit_limit_usd != null ? money(d.daily_profit_limit_usd, false) : "none"}</dd>
                 {d.daily_profit_limit_note && <dd className={SUM_NOTE}>{d.daily_profit_limit_note}</dd>}</div>
               <div className="pb-px"><dt className={SUM_LABEL}>Risk per trade</dt><dd className={SUM_VALUE}>{money(d.risk_usd_per_trade ?? 0, false)} <span className="text-[13px] leading-none text-text-3">{d.fraction} · cap {money(d.risk_cap_usd ?? 0, false)}</span></dd></div>
@@ -369,7 +384,7 @@ export function AccountForm({ data, name, onClose, reload, initialPreset = null,
               <StopRow label="Smallest stop with full risk" v={d.min_stop_full_risk_pts} note={`below it the size cap (${d.size_cap_minis} mini-equivalent) binds`} />
               <StopRow label={`Largest stop for 1 ${d.one_contract}`} v={d.max_stop_one_contract_pts} note="above it the trade is skipped" />
               <div className="flex items-center gap-1.5 border-t border-line-strong/50 pt-5 text-[12px] leading-4 text-text-3" data-summary-engine><Clock className="size-3.5" aria-hidden="true" />balance, floor and lives left arrive with the engine (step 22)</div>
-            </dl>
+            </motion.dl>
           )}
           {report && report.issues.length > 0 && <div className="mt-[21px] border-t border-line-strong/50 pt-[21px]" data-summary-issues><IssueList issues={report.issues} /></div>}
         </aside>
