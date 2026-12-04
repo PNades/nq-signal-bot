@@ -118,7 +118,7 @@ def candidates(build_dir: Path, labels_key: str, days: list[date], settings: dic
                 # the primary member's type, else (no primary: the members rank equally) the first founding member's
                 level_group=smp.level_group(r.get("primary_member_type") or next(
                     (sub_of.get(x) for x in (r.get("founding_level_ids") or []) if sub_of.get(x)), None), c.get("event_type")),
-                lost=p.get("out_none") == "stop", never_take=stack <= 1 and wdd is not None and not bool(wdd),
+                lost=p.get("out_none") == "stop", never_take=smp.is_never_take(stack, wdd),
                 weak=stack <= 1, extra={"pair_id": p["pair_id"], "touch_ts": int(c["touch_ts"]),
                                         "direction": int(c["direction"])}))
     return out
@@ -351,7 +351,7 @@ def write_extras(env, rid: str, echo=print) -> dict[str, Any]:
     by_day: dict[str, list[dict[str, Any]]] = {}
     for c in meta["cards"]:
         by_day.setdefault(c["day"], []).append(c)
-    want = (*cd.VALUE_COLUMNS, "t", "price")
+    want = (*cd.VALUE_COLUMNS, *(col for _, col, _, _ in cd.READING_FIXES), "t", "price")
     written, row_ok, row_bad, c_cards, c_differ = 0, 0, [], 0, []
     for iso, cs in sorted(by_day.items()):
         day = date.fromisoformat(iso)

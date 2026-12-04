@@ -333,6 +333,11 @@ class MapRolls:
         if not s.episode:
             self.episode_start = self.episode_board = None
         last_roll = next((e for e in reversed(s.events) if e.kind == "roll"), None)
+        # the time of the last roll step (a roll-down / roll-up switch), in ns, for F11.12 (owner 2026-12-04, SPEC §13
+        # Q-step14c): the snapshot where `rolls_today` went up
+        prev = self.snaps[-1] if self.snaps else None
+        last_roll_ns = t if s.rolls_today > (prev["rolls_today"] if prev else 0) else \
+            (prev["last_roll_ns"] if prev else None)
         self.snaps_t.append(t)
         self.snaps.append({"confirmed": s.confirmed, "episode": s.episode, "paused": s.paused, "anchor": s.anchor,
                            "roll_steps": s.roll_steps(), "rolls_today": s.rolls_today,
@@ -341,7 +346,7 @@ class MapRolls:
                            "last_roll_shrink_pct": None if last_roll is None else last_roll.old_shrink_pct,
                            "last_roll_growth_pct": None if last_roll is None else last_roll.new_growth_pct,
                            "episode_start": self.episode_start, "episode_board": self.episode_board,
-                           "board": board})
+                           "board": board, "last_roll_ns": last_roll_ns})
 
     def _run(self) -> None:
         nodes = self.nodes

@@ -383,6 +383,35 @@ def test_the_value_readings_read_the_stored_row_as_it_is():
     assert cd.value_readings({})[2]["value"] == "—"
 
 
+def test_the_day_direction_reading_shows_with_against_or_neither():
+    # SPEC §13 Q-step14c C1 (owner 2026-12-04): the column is +1 / 0 / −1; read as a bool, −1 showed "yes"
+    def shown(v):
+        return next(r["value"] for r in cd.readings({"with_day_direction": v}) if r["label"] == "With the day's direction")
+    assert (shown(1), shown(-1), shown(0), shown(None)) == ("with", "against", "neither", "—")
+
+
+def test_the_sidecar_fixes_a_stored_day_direction_reading_in_place(day, card):
+    dd, _ = day
+    tape = dd.tapes["NQ"]
+    label = ("Day so far", "With the day's direction")
+    old = {**card, "readings": [({**r, "value": "yes"} if (r["group"], r["label"]) == label else r)
+                                for r in card["readings"]]}
+    ex = cd.card_extras(old, tape, cd.daily_profile(tape, dd.day, 60, dd.close_ns), {"with_day_direction": -1})
+    assert ex["version"] == 2 and ex["fixes"] == [{"group": label[0], "label": label[1], "value": "against"}]
+    merged = cd.merge_extras(old, ex)
+    i = [(r["group"], r["label"]) for r in old["readings"]].index(label)
+    assert merged["readings"][[(r["group"], r["label"]) for r in merged["readings"]].index(label)]["value"] == "against"
+    # in place: the reading keeps its position among the card's own readings
+    own = [r for r in merged["readings"] if r["group"] != "Regime" or r["label"] not in
+           ("Daily value", "Weekly value", "Trade fits value")]
+    assert [(r["group"], r["label"]) for r in own] == [(r["group"], r["label"]) for r in old["readings"]]
+    assert own[i]["value"] == "against"
+    assert cd.merge_extras(merged, ex) == merged
+    # a sidecar from before the fix (no `fixes`) leaves the stored reading as it is
+    v1 = cd.merge_extras(old, {k: v for k, v in ex.items() if k != "fixes"})["readings"]
+    assert next(r["value"] for r in v1 if (r["group"], r["label"]) == label) == "yes"
+
+
 def test_the_developing_value_area_is_the_profile_as_of_each_minute_and_stops_at_the_decision(day, card):
     dd, _ = day
     tape, T = dd.tapes["NQ"], int(card["t"]["decision_ns"])

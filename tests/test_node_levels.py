@@ -184,6 +184,17 @@ def test_f211_roll_down_wiring_and_episode_clock():
     assert mn.ceiling.at(at(90))["episode_board"] == 60
 
 
+def test_f1112_last_roll_step_time_is_the_roll_board_and_known_only_from_it():
+    # step 14c (owner 2026-12-04, SPEC §13 Q-step14c): the roll-down at t = 60 is the last roll step from then on;
+    # before it there is none; a later board without a roll keeps it
+    boards = [(0, 755, {700: -3.0, 759: 1.0, 760: 2.0})] + \
+        [(s, 755, {700: -3.0, 759: 1.5, 760: 0.8}) for s in range(1, 120)]
+    mn = nodes(boards, [(0, 755), (100, 755)], end_sec=200)
+    assert mn.ceiling.at(at(59))["last_roll_ns"] is None
+    assert mn.ceiling.at(at(60))["last_roll_ns"] == at(60)
+    assert mn.ceiling.at(at(110))["last_roll_ns"] == at(60)
+
+
 def test_f211_pause_on_a_trade_through_the_ceiling():
     boards = [(0, 755, {700: -3.0, 759: 1.0, 760: 2.0})] + \
         [(s, 755, {700: -3.0, 759: 1.5, 760: 0.8}) for s in range(1, 120)]

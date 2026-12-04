@@ -39,6 +39,7 @@ from nqbot.features import registry as rg
 from nqbot.features import session_levels as sl
 from nqbot.features import structure_label as slab
 from nqbot.features import touches as tch
+from nqbot.features import trade_context as tctx
 from nqbot.features.approach import approach_features
 from nqbot.features.bands import values_at
 from nqbot.features.chart_levels import SUBTYPE_KEY
@@ -146,6 +147,7 @@ class SessionFeatures:
                           for a, b in cf.blackout_spans(self.day, ctx.cal, ctx.settings)]
         self.gp = Gameplan(ctx.gameplan, self.day, self.nq, self.es, ctx.settings, cs.bars_1m)
         self.dt = DayType(cs, self.f, cs.carry.ib_widths(int(self.f["ib_avg_sessions"])))
+        self.tc = tctx.TradeContext(cs, self.dt, self.f)
         self.retested_today: list = []
         self.retest_source: dict[str, str] = {}   # level_id of today's retested extremes -> the event that made it
         self.passes = 0
@@ -457,6 +459,11 @@ class SessionFeatures:
         v = c.cs_nq.vwap["vwap0930"].at(t)
         out["vwap_side_vs_trade"] = None if v is None or price is None else dtm.vwap_side_vs_trade(
             d, price, v[0], float(f["chart_level_half_width"]["vwap"]))
+        # step 14c (owner 2026-12-04, SPEC §13 Q-step14c; feature_spec F11.8-F11.13)
+        out.update(self.tc.features_at(t, d, price))
+        out.update(c.sky.trade_maps(t, d, int(f["roll_recent_min"]) * MIN_NS) if c.sky is not None else
+                   {"rolls_with_trade": None, "rolls_against_trade": None, "maps_pinned_at_king": None})
+        out["em_outward"] = tctx.em_outward([m.sub_type for m in members], d)
         out.update(self.gp.features(t, price if price is not None else e.price, d, edges,
                                     own=e.zone_id if e.kind == "gameplan" else None, atr=c.cs_nq.atr))
         out.update({k: v for k, v in cf.clocks_at(t, self.day, c.cal, c.settings).items() if k != "minutes_since_open"})

@@ -484,6 +484,18 @@ def test_output_folders_per_key(env):
     assert fb.paths_dir(env, "bbb").parent == b
 
 
+def test_a_stored_build_is_found_by_its_key_after_a_version_bump(env):
+    # owner 2026-12-04 (SPEC §13 Q-step14c): review rounds and compare-builds read version-40 builds after the bump
+    base = env.paths.data_dir / "processed" / "features"
+    old = base / f"v{int(env.features['features_version']) - 1}_k0ld"
+    old.mkdir(parents=True)
+    assert fb.out_dir(env, "k0ld") == old
+    assert fb.out_dir(env, "knew") == base / f"v{env.features['features_version']}_knew"   # a new build: this version
+    (base / f"v{int(env.features['features_version']) - 2}_k0ld").mkdir()
+    with pytest.raises(fb.BuildRefused):
+        fb.out_dir(env, "k0ld")
+
+
 def test_write_rows_keeps_list_columns(tmp_path):
     p = tmp_path / "x.parquet"
     fb.write_rows(p, [{"event_id": "a", "founding_level_ids": ["l1", "l2"], "touch_idx": 3},

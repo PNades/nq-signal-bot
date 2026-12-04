@@ -12,6 +12,13 @@ def cand(i, *, day=None, group=None, stack=2, style="d", minute=600, lost=False,
                          extra={"pair_id": f"p{i}"})
 
 
+def test_never_take_is_a_single_level_zone_against_the_day():
+    # SPEC §13 Q-step14c C2 (owner 2026-12-04): −1 = against the day; 0 (no direction) and +1 are not never-take
+    assert smp.is_never_take(1, -1)
+    assert not smp.is_never_take(1, 0) and not smp.is_never_take(1, 1) and not smp.is_never_take(1, None)
+    assert not smp.is_never_take(2, -1)
+
+
 def pool(n=400, seed=3):
     rng = random.Random(seed)
     out = []

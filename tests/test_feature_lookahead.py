@@ -39,6 +39,9 @@ from tests.test_chart_levels import DAY, carry_for, synthetic_tape
 # levels stay apart, its node touches happen and its POC jumps clear its band (merges, jumps and returns are exercised)
 F = {**load_features(), "hold_reaction_pts": 10.0, "history_hold_pts": 10.0, "retest_hold_pts": 10.0,
      "pair_end_hold_pts": 10.0,
+     # step 14c (owner 2026-12-04): a zigzag the day's 34-point RTH range can turn (0.05 x ATR 235 = 11.75 points;
+     # config 0.25 = 59 points never would), so the F11.10 pullback columns are exercised
+     "rotation_min_pts": 0.05,
      "chart_level_half_width": {k: (0.0 if k == "single_print" else 4.0) for k in load_features()["chart_level_half_width"]},
      "node_band": {**load_features()["node_band"], "NDXP": 20, "QQQ": 0.5}}
 # the step-13 variants on, and the label distances apart (structure label / history 12, retests / pair cut 10)
@@ -137,7 +140,9 @@ def base_data():
 
 def build(nq, es, boards, gp, cands=None, f=None, s=None):
     f, s = (F if f is None else f), (S if s is None else s)
-    inp_nq = cl.SessionInputs(f, s, CAL, np.full(390, 600.0), {"em_1d_pct": 0.8})
+    # EM 0.25% (owner 2026-12-04, step 14c): the +-1 sigma lines at 19,950 / 20,050 lie inside the day's range, so EM
+    # members join zones and em_outward (F11.13) is exercised (0.8% put every line 160 points away)
+    inp_nq = cl.SessionInputs(f, s, CAL, np.full(390, 600.0), {"em_1d_pct": EM_NQ_PCT})
     inp_es = cl.SessionInputs(f, s, CAL, None, {"em_1d_pct": 0.8}, scale_today=SCALE, scale_prev=SCALE,
                               scale_from_ns=OPEN)
     c_nq = carry_for()
@@ -226,6 +231,10 @@ def same(a, b, path="") -> None:
         assert a == b, f"{path}: {a!r} != {b!r}"
 
 
+# step-14c columns the synthetic day may leave empty (none: each is set on some row)
+TC_QUIET_OK: frozenset = frozenset()
+EM_NQ_PCT = 0.25
+
 pytestmark = pytest.mark.slow   # every test here builds whole synthetic sessions (CLAUDE.md rule 14: the full suite
                                 # always runs them; a targeted run may skip them with -m "not slow")
 
@@ -282,6 +291,12 @@ def test_the_synthetic_day_exercises_the_engine(full):
     # pre-13d (SPEC §13 Q-review-stack (b)): the recorded members are exactly the counted ones
     assert all(len(r["stack_level_ids"]) == r["stack_count"] for r in rows)
     assert any(len(r["stack_level_ids"]) > 1 for r in rows)
+    # step 14c (owner 2026-12-04, SPEC §13 Q-step14c): every new column is in every row, and the ones this day can
+    # produce carry values, so the no-lookahead comparisons below cover them
+    from nqbot.features.trade_context import COLUMNS as TC_COLUMNS
+    assert all(set(TC_COLUMNS) <= set(r) for r in rows)
+    quiet = [c for c in TC_COLUMNS if all(r[c] is None for r in rows)]
+    assert not set(quiet) - TC_QUIET_OK, f"step-14c columns never set on the synthetic day: {quiet}"
 
 
 def test_the_variant_day_exercises_the_corrections(full_var):

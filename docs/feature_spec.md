@@ -1091,6 +1091,43 @@ Inputs to the structure model (at the touch) and the pair scorer (at `decision_t
 - *Params:* none new (`chart_level_half_width[vwap]`).
 - *Test (`tests/test_daytype.py`):* a long pullback on an up day (7 new highs, 2 new lows) with price above VWAP → +1 / +1; a long fade at the low on a down day (1 new high, 6 new lows) below VWAP → −1 / −1; equal counts → 0; a short above VWAP → −1; price within the band → 0.
 
+### F11.8–F11.13 Step-14c trade-context features (owner 2026-12-04, SPEC §13 Q-step14c)
+From the owner's review round `r20261123-ba2b9d-s1` (50 answers). Inputs to the structure model (at the touch) and the pair scorer (at `decision_ts`), every one signed to the trade (d = +1 long, −1 short) and known at t from data with known time ≤ t (`features/trade_context.py`, `SkylitSession.trade_maps`; the global no-lookahead test `tests/test_feature_lookahead.py` sets every column on its synthetic day). They change no level, zone, event, label or detection setting. An owner exception to the feature freeze (SPEC §5.0 item 7), as F11.7 was.
+
+#### F11.8 VWAP / band distance (the Q-trenddir correction; ablation group 4)
+- For each anchor A ∈ {`vwap0930`, `vwap18`} (F3.1): `<A>_dist_trade_atr` = d·(price − VWAP_A)/ATR; `<A>_z_trade` = d·(price − VWAP_A)/σ_A, the position in band units (±1, ±2 = the band lines), null while σ_A = 0. Positive = price on the trade's side of the VWAP (a long above it).
+- *Known at:* t (each VWAP from its anchor's first trade; the 09:30 one null before 09:30). *Params:* none new.
+- *Test (`tests/test_trade_context.py`):* VWAP 115, σ 5, ATR 10, price 118 → long +0.3 ATR / +0.6 σ, short −0.3 / −0.6; σ = 0 → `z` null.
+
+#### F11.9 Recent direction (ablation group 13)
+- `ib_side_vs_trade`: +1 if price is past the IB extreme on the trade's side by more than `chart_level_half_width[ib]` (a long above the IB high's band), −1 past the other extreme's band, 0 otherwise (band edges inside); the IB levels in force at t (F3.6, the 10:30 move followed); null before the 10:00 lock.
+- `move_60_trade_atr` = d·(price − the last price at t − `recent_move_min`)/ATR; null until t − `recent_move_min` is at or after 09:30.
+- `value_accept_trade_min`: the run of consecutive closed 1-minute bars up to t whose close lay outside today's developing daily value area as of that bar's close (F3.2–F3.3, the last profile instant at or before it), on one side; + when that side is the trade's (a long above VAH, a short below VAL), − when it is the other, 0 when the last closed bar closed inside (or no profile yet). Minutes. It reads acceptance (holding outside value = the owner's trend read); `va_direction_fit` (F3.3) keeps the premium/discount read.
+- *Params:* `recent_move_min` (60, owner rule, never tuned).
+- *Test:* a session rising 100 → 130 by 10:00, VA 105–120: at 10:01 ten bars closed above VAH → long +10, short −10; at 10:40 the last bar closed inside → 0; IB 100–130 with price 118 → 0; 123 + band past the high → long +1, short −1; the 60-min move is null at 10:29 and set at 10:30.
+
+#### F11.10 Retracement (ablation group 13)
+- The F3.10 zigzag (`rotation_min_pts` × ATR on RTH trades, the `rotations` rule) as known at t: the confirmed pivots and the current swing's running extreme. **A pivot confirmed after t never changes a value at t** (owner condition 2026-12-04). The leg: if the current swing runs the trade's way, from its starting pivot to its running extreme; else the last completed leg in the trade's direction, which ended where the current counter-swing began.
+- `pullback_depth_atr` = d·(leg extreme − price)/ATR (how far price has come back from it); `pullback_frac` = that depth ÷ the leg's length (0 = at the extreme, 1 = a full retrace to the leg's start, > 1 past it; null when the leg's start is unknown, e.g. a short while the first swing is up); `min_since_swing_extreme` = minutes since the leg's extreme. All null before the first swing (the first move of the threshold) and before 09:30.
+- *Params:* none new (`rotation_min_pts`).
+- *Test:* threshold 10: 100 → 120, back to 112 → long depth 8 (2 ATR at ATR 4), frac 0.4; 108 confirms 120 → long depth 12, frac 0.6, short depth 0; **no-lookahead:** on a path cut after every trade, every value at every earlier time equals the full path's.
+
+#### F11.11 Range position (ablation group 13)
+- `day_range_pos_trade` = (price − RTH low)/(RTH high − RTH low) so far, mirrored for a short, so 0 = the trade's own extreme (a long at the low, a short at the high) and 1 = the other; null before 09:30 and while the range is 0.
+- `dev_va_pos_trade` = the same between today's developing VAL and VAH (F3.3, as of t); **null outside the value area**, where `va_depth` already reads (owner condition 2026-12-04: read-only on months 1–6, 60% of the tradeable RTH touches are inside the VA, where `va_depth` is empty; in the VAH/VAL zones the two are 0.93 rank-correlated).
+- *Test:* range 100–120: a long at 100 → 0, a short at 120 → 0, 115 → long 0.75 / short 0.25; a 0-point range → null; a price above VAH → `dev_va_pos_trade` null, at VAH → 1.
+
+#### F11.12 Map readings signed to the trade (rolls: base system, as rolling; pinned: ablation group 7)
+- `rolls_with_trade` / `rolls_against_trade`: maps whose floor side (F2.11 roll-up) or ceiling side (roll-down) is rolling, not paused, with its last roll step within `roll_recent_min` before t; a floor roll helps a long, a ceiling roll a short. Owner condition 2026-12-04, checked read-only on months 1–6: rolls and rug / reverse rug (F2.13) are unrelated (22% of the touches with a recent roll have a rug-type member, 22% of all touches); an active episode alone is on 98% of touches, hence the recency.
+- `maps_pinned_at_king`: maps whose confirmed King's band (`node_band`, R in force) holds that map's futures price (NQ for QQQ / NDXP, ES for SPY / SPX). Owner condition 2026-12-04: 76% of the pinned touches have no King in the zone (`king_present` false), so it reads something else.
+- Maps without a board or a price, or inside their dislocation block (F1.8), are not counted; null when no map counts.
+- *Params:* `roll_recent_min` (15, owner rule, never tuned); `node_band`.
+- *Test:* a ceiling roll 5 min ago → short with 1, long against 1; 20 min ago → 0; a QQQ King at 600 (±0.375) with price 600.3 → 1, 600.5 → 0; the only map blocked → null. The roll step's time is the board it happened on (`tests/test_node_levels.py`).
+
+#### F11.13 EM outward (base system, with the EM levels)
+- `em_outward` = 1 if the zone holds an expected-move line (F3.11) and the trade points away from the prior close (a long at an EM+ line, a short at an EM− line), 0 if it points toward it, null with no EM member. The owner's c10 note ("EM bands are only used for reversions"); a hard rule was rejected (owner 2026-12-04: 4 cards; revisit in v2 if this feature shows a strong effect, SPEC §13 Q-v2 Idea 8).
+- *Test:* `em_up1` long → 1, short → 0; `em_dn2` short → 1; no EM member → null.
+
 ---
 
 ## F12. Parameter index
@@ -1134,7 +1171,8 @@ Start values are in F15 (part 2); grids are in F16 (part 3). "SPEC" = the SPEC a
 | `seq_window_sec` | features | owner (30, fixed; 2026-10-16) | F9.9 |
 | `vol_baseline_sessions`, `rvol_clip_mult`, `of_scale_floor`, `of_scale_cap`, `of_context_windows_sec` | features | owner (20, 5, 0.5, 2.0, [5, 60], fixed; 2026-10-17) | F9.10 |
 | `big_trade_slot_min`, `big_trade_slot_floor`, `big_trade_slot_cap` | features | owner (30, 0.5, 2.0, fixed; 2026-10-17) | F9.2 |
-| `ib_avg_sessions`, `rotation_min_pts` | features | SPEC | F3.10, F10 |
+| `ib_avg_sessions`, `rotation_min_pts` | features | SPEC | F3.10, F10, F11.10 |
+| `recent_move_min`, `roll_recent_min` | features | owner (60, 15, fixed; 2026-12-04) | F11.9, F11.12 |
 | `dp_top_n`, `dp_lookback_days`, `dp_band`, `dp_lag_sessions` | features | SPEC / owner step 13 / measured | F4 |
 | `confluence_tol`, `max_zone_width` | features | tuned-13 / SPEC | F5.3 |
 | `zone_join_buffer`, `zone_qualify_buffer` | features | owner (5, step 13) | F5.3 |
@@ -1537,18 +1575,19 @@ Both passes start from the same start-value rebuild (every detector is computed 
 | 1 | Trigger model | the pair scorer's trigger-probability inputs (own firing, max and latest); styles (a)/(b) still fire on their detectors |
 | 2 | Trinity (cross-market) | every feature read from ES, SPY or SPX: F2.19 Trinity, the F2.20 S&P path features, F5.16 (`es_at_level`, SMT, relative delta, NQ vs ES relative strength), the S&P maps in the golden-zone node features, and for area events `es_at_level` and every `area_sp_*` column (owner 2026-10-26, Q-areasp; cutting group 5 removes the area events themselves). S&P path nodes still count as obstacles in target selection (F11.2). |
 | 3 | Confluence features | the F5.13 zone makeup beyond the zone's primary member: `stack_count`, per-type counts, member spread and per-type distances from the centre, container makeup, confluence at target. Kept: the primary member's type, node size, node type and freshness; zone width; distances |
-| 4 | Day-type input | P(trend) in the structure model and pair scorer, `yesterday_day_type`, and `with_day_direction` / `vwap_side_vs_trade` (F11.7; owner 2026-10-27) |
+| 4 | Day-type input | P(trend) in the structure model and pair scorer, `yesterday_day_type`, and `with_day_direction` / `vwap_side_vs_trade` (F11.7; owner 2026-10-27), the VWAP / band distances (F11.8; owner 2026-12-04) |
 | 5 | Area events | VAH/VAL area events and their pairs (the VAH/VAL context features stay) |
 | 6 | Stop candidate 5 | the absorption stop |
-| 7 | **Map shape (owner-approved 2026-10-05, Q30)** | the six concepts approved 2026-10-04: beach ball (F2.7), magnets (F2.10), air pockets (F2.15), King dominance and migration (F2.16), rainbow road (F2.17), whipsaw (F2.18) |
+| 7 | **Map shape (owner-approved 2026-10-05, Q30)** | the six concepts approved 2026-10-04: beach ball (F2.7), magnets (F2.10), air pockets (F2.15), King dominance and migration (F2.16, with `maps_pinned_at_king`, F11.12, owner 2026-12-04), rainbow road (F2.17), whipsaw (F2.18) |
 | 8 | **Order-flow extras (owner 2026-10-16)** | the trigger-model additions: the F9.9 sequence inputs (B2) and the 5-minute range (B3); the F9.10 multi-window order flow, `vol_tod_w`, `rvol_today` (in every model that has it), the scaled volumes and the scale, and the trigger model's `minutes_since_open` (B1, owner 2026-10-17); the scaled detector thresholds stay |
 | 9 | **Approach (owner 2026-10-16)** | the F5.18 approach features (B4) |
 | 10 | **Post-cross retests (owner 2026-10-23)** | the post-cross retest events (F2.6 step 5) and their pairs, and the F2.6b cross features; what remains is the 5-minute rule alone |
 | 11 | **AMT previous-session profile (owner 2026-10-24)** | the F3.2b levels (`prev_poc`, `prev_vah`, `prev_val`) with their events and pairs, and the F3.12 context features (`poc_migration_em` included); `sp_sessions_stacked` (F3.5) |
 | 12 | **Multi-expiration context (owner 2026-10-24)** | the F2.23 features |
+| 13 | **Step-14c review features (owner 2026-12-04, SPEC §13 Q-step14c)** | F11.9 recent direction, F11.10 retracement, F11.11 range position; cutting it shows whether the review round's additions earned their place |
 
 - **Why a 7th group:** these concepts are new, untested and many (≈ 40 columns). Folding them into "confluence features" would make that cut mean two different things. Rug, pika, rolling and regime stay in the base system (§7.1 lists them as structure-model inputs).
-- **Size:** 12 groups (SPEC §7 rule 5 updated 2026-10-05; groups 8 and 9 added by the owner 2026-10-16, group 10 on 2026-10-23, groups 11 and 12 on 2026-10-24, each about +1–2 nights per round).
+- **Size:** 13 groups (SPEC §7 rule 5 updated 2026-10-05; groups 8 and 9 added by the owner 2026-10-16, group 10 on 2026-10-23, groups 11 and 12 on 2026-10-24, group 13 on 2026-12-04, each about +1–2 nights per round).
 - **Cost:**
   - Each arm runs the full per-fold pipeline for folds 7–9 with cached grid points: ≈ 1–2 nights.
   - Round 1 = 7 arms ≈ 7–14 nights. Each cut adds a round over the remaining groups.

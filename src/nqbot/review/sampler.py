@@ -11,7 +11,8 @@ The sample (seeded, so a round can be drawn again exactly):
 - **lost**: `LOST_SHARE` of the cards from candidates whose bootstrap trade hit its stop;
 - **never take**: `NEVER_SHARE` (at least `NEVER_MIN`) from candidates the owner would likely never take. Provisional
   definition (SPEC §13 Q-review-sample, for the owner): a single-level zone (stack count 1) traded against the day's
-  direction so far (`with_day_direction` false); if there are too few, any single-level zone;
+  direction so far (`with_day_direction` −1, `is_never_take`; owner 2026-12-04, SPEC §13 Q-step14c C2); if there are
+  too few, any single-level zone;
 - **spread**: the rest, picked one at a time, each pick the candidate whose stack-count bucket, level group, entry
   style and time-of-day bucket are the least represented so far (seeded ties), so every value of each is covered.
 At most one card per touch group (§5.4: a touch is traded at most once) and `MAX_PER_DAY` per session. The cards are
@@ -77,6 +78,13 @@ def tod_bucket(minute_of_day_et: int) -> str:
         if a <= minute_of_day_et < b:
             return name
     return "other"
+
+
+def is_never_take(stack_count: int, with_day_direction: int | None) -> bool:
+    """§8 "never take" stand-in (SPEC §13 Q-review-sample (1)): a single-level zone traded against the day's direction
+    so far (`with_day_direction` −1). Owner 2026-12-04 (SPEC §13 Q-step14c C2): the first rule read the ±1 / 0 column
+    as a bool, so it matched 0 (no direction) only; round r20261123-ba2b9d-s1 was drawn with it."""
+    return stack_count <= 1 and with_day_direction is not None and int(with_day_direction) < 0
 
 
 @dataclass

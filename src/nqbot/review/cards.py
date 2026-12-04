@@ -466,6 +466,9 @@ def _f(v: Any) -> float | None:
 def _fmt(v: Any, kind: str) -> str:
     if kind == "bool":
         return "—" if v is None else ("yes" if bool(v) else "no")
+    if kind == "dir3":   # a +1 / 0 / −1 column (owner 2026-12-04, SPEC §13 Q-step14c C1: −1 had read "yes" as a bool)
+        x = _f(v)
+        return "—" if x is None else ("with" if x > 0 else "against" if x < 0 else "neither")
     x = _f(v)
     if x is None:
         return "—"
@@ -512,7 +515,7 @@ READINGS: tuple[tuple[str, str, str, str], ...] = (
     ("Day so far", "dt_range_vs_em", "Range vs EM", "num"),
     ("Day so far", "dt_vwap_crosses", "VWAP crosses", "int"),
     ("Day so far", "dt_er_so_far", "Efficiency ratio", "num"),
-    ("Day so far", "with_day_direction", "With the day's direction", "bool"),
+    ("Day so far", "with_day_direction", "With the day's direction", "dir3"),
     ("Day so far", "approach_move_15", "Approach, last 15 min", "pts"),
 )
 READING_COLUMNS = tuple(dict.fromkeys(c for _, c, _, _ in READINGS))
@@ -539,7 +542,10 @@ VALUE_COLUMNS = ("daily_in_vah_zone", "daily_in_val_zone", "daily_va_depth", "da
                  "daily_va_direction_fit", "weekly_in_vah_zone", "weekly_in_val_zone", "weekly_va_depth",
                  "weekly_dist_vah", "weekly_dist_val")
 VALUE_GROUP = "Regime"
-EXTRAS_VERSION = 1
+EXTRAS_VERSION = 2   # 2: `fixes` (owner 2026-12-04, SPEC §13 Q-step14c C1)
+# readings a round's sidecar re-renders from the stored row, in place (SPEC §13 Q-step14c C1: cards drawn before
+# 2026-12-04 show "With the day's direction" as a bool, so −1 read "yes"); (group, column, label, kind)
+READING_FIXES = (("Day so far", "with_day_direction", "With the day's direction", "dir3"),)
 
 
 def value_text(row: dict[str, Any], prof: str) -> str:
@@ -602,7 +608,13 @@ def card_extras(card: dict[str, Any], tape: st.Tape, prof, row: dict[str, Any]) 
     return {"version": EXTRAS_VERSION, "card": card["id"], "decision_id": card["decision_id"],
             "pre": {"dev_va": dev_va_segments(prof, minute_grid(chart0, T, tape))},
             "post": {"dev_va": dev_va_segments(prof, minute_grid(tm, reveal_end, tape))},
-            "readings": value_readings(row)}
+            "readings": value_readings(row), "fixes": reading_fixes(row)}
+
+
+def reading_fixes(row: dict[str, Any]) -> list[dict[str, str]]:
+    """The `READING_FIXES` readings from the stored row (only for the columns the row holds)."""
+    return [{"group": g, "label": lab, "value": _fmt(row.get(col), kind)} for g, col, lab, kind in READING_FIXES
+            if col in row]
 
 
 def merge_extras(card: dict[str, Any], ex: dict[str, Any]) -> dict[str, Any]:
@@ -619,6 +631,9 @@ def merge_extras(card: dict[str, Any], ex: dict[str, Any]) -> dict[str, Any]:
         rs = [r for r in card["readings"] if not (r.get("group") == VALUE_GROUP and r.get("label") in names)]   # once
         at = max((i for i, r in enumerate(rs) if r.get("group") == VALUE_GROUP), default=len(rs) - 1) + 1
         out["readings"] = rs[:at] + new + rs[at:]
+        fixes = {(r.get("group"), r.get("label")): r for r in ex.get("fixes") or []}
+        out["readings"] = [{**r, "value": fixes[(r.get("group"), r.get("label"))]["value"]}
+                           if (r.get("group"), r.get("label")) in fixes else r for r in out["readings"]]
     return out
 
 

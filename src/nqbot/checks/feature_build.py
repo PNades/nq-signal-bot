@@ -166,8 +166,18 @@ def build_key(env: Env) -> str:
 
 def out_dir(env: Env, key: str) -> Path:
     """Every build key has its own folder (Q-dryrun13 (7)): state, touches, day types, outcomes and, from step 13b,
-    events, pairs and paths, so variant runs never overwrite each other."""
-    return env.paths.data_dir / "processed" / "features" / f"v{env.features['features_version']}_{key}"
+    events, pairs and paths, so variant runs never overwrite each other. A key belongs to one build (the key covers
+    features.yaml, `features_version` included), so a stored build is found by its key whatever `features_version` the
+    configuration has now (owner 2026-12-04, SPEC §13 Q-step14c: after the bump to 41, review rounds and
+    `step13 compare-builds` still read the version-40 builds); a key with no folder yet gets the current version's."""
+    base = env.paths.data_dir / "processed" / "features"
+    cur = base / f"v{env.features['features_version']}_{key}"
+    if cur.exists():
+        return cur
+    found = sorted(p for p in base.glob(f"v*_{key}") if p.is_dir()) if base.is_dir() else []
+    if len(found) > 1:
+        raise BuildRefused(f"build key {key} has {len(found)} folders: {', '.join(p.name for p in found)}")
+    return found[0] if found else cur
 
 
 def events_dir(env: Env, key: str) -> Path:

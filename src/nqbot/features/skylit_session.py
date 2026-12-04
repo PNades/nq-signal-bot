@@ -243,6 +243,38 @@ class SkylitSession:
         out.update(pocket)
         return out
 
+    # --- step-14c map readings signed to the trade (F11.12, owner 2026-12-04, SPEC §13 Q-step14c) ----------------
+    def trade_maps(self, t: int, direction: int, recent_ns: int) -> dict[str, Any]:
+        """`rolls_with_trade` / `rolls_against_trade`: maps whose floor (ceiling) side is rolling, not paused, with its
+        last roll step within `recent_ns` before t; a floor roll-up helps a long, a ceiling roll-down a short.
+        `maps_pinned_at_king`: maps whose confirmed King's band (`node_band`, R in force) holds the map's futures price
+        (NQ for QQQ / NDXP, ES for SPY / SPX). Maps without a board, a price or inside their dislocation block (F1.8)
+        are not counted; null when no map counts."""
+        out: dict[str, Any] = {"rolls_with_trade": None, "rolls_against_trade": None, "maps_pinned_at_king": None}
+        with_, against, pinned, seen = 0, 0, 0, 0
+        for m in MAPS:
+            ms = self.ms.get(m)
+            i = -1 if ms is None else ms.index_at(t)
+            px = self.price(m, t)
+            if i < 0 or px is None or self.blocked(m, t):
+                continue
+            seen += 1
+            ck = ms.board["confirmed_king"][i]
+            if np.isfinite(ck):
+                r, h = float(ms.mb.r[i]), float(self.f["node_band"][m])
+                if (ck - h) * r <= px <= (ck + h) * r:
+                    pinned += 1
+            for side_name, mr in (("ceiling", self.nodes[m].ceiling), ("floor", self.nodes[m].floor)):
+                s = mr.at(t)
+                if s is None or not s["rolling"] or s.get("last_roll_ns") is None or s["last_roll_ns"] < t - recent_ns:
+                    continue
+                helps = (side_name == "floor") == (direction > 0)
+                with_ += helps
+                against += not helps
+        if seen and direction:
+            out.update(rolls_with_trade=with_, rolls_against_trade=against, maps_pinned_at_king=pinned)
+        return out
+
     # --- magnets (F2.10) ---------------------------------------------------------------------------------------
     def magnets(self, m: str, t: int, direction: int | None = None) -> dict[str, Any]:
         out = {"magnet_pull_above": None, "magnet_pull_below": None, "magnet_net": None, "magnet_pull_with": None,
