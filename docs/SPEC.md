@@ -663,6 +663,15 @@ Each account has a **risk profile** the owner can switch any time in the Control
      `GamePlan_NQ_2026-12-02_Zones.xml` (a top-up-month day; no zone XML exists for months 1–6) to record the XML
      format in §3.4: the annotation fields, zone prices, sides and labels; no market data or outcome of that day was
      opened. The four `GamePlan_NQ_2026-10-2x_ON_Zones.xml` files beside it were not opened.
+     **2026-12-05** (owner's request, file level only): Claude Code listed every file in `D:\nqbot\data\raw\gameplans\`
+     (93) and every Downloads file whose name contains "gameplan" (37), with name, size and modified date, and
+     computed each one's SHA-256 (`Get-FileHash`) to find duplicates and missing copies. No file was opened or read as
+     text, and nothing was moved, renamed or deleted.
+     **2026-12-05, later** (owner's request, file level only, §13 Q-gameplan-xml (e)): Claude Code listed the zone XMLs
+     the owner downloaded into Downloads and computed each gameplan file's SHA-256 (`Get-FileHash`) to file them: 37
+     `GamePlan_NQ_<date>_Zones.xml` (2026-10-08 … 2026-12-03) copied to `raw/gameplans/` (each copy's checksum
+     re-checked), 30 written gameplans moved to `raw/gameplans/replaced/`, 68 byte-identical Downloads copies deleted,
+     5 files moved to `Downloads\_to_delete\`. No file was opened or read as text.
 3. Models: start with win-rate tables, then **LightGBM**. Calibrate probabilities on the fold's tuning months (rule 2): isotonic when the calibration rows' weights (§6.3) sum to ≥ ~1,000 (filled decision-point candidates, §6.3), otherwise sigmoid (Platt) — isotonic overfits small samples. The 3- or 4-outcome pair scorer is calibrated per outcome (one-vs-rest, same method and rows), then the calibrated probabilities are renormalised to sum to 1 per pair; reliability is reported per outcome; `E[R | timeout]` is not calibrated. Training rows are weighted so **each touch group counts once** (weights in §5.4 Overlapping events; an event with 40 pairs must not outweigh one with 4), and folds are split by whole days so rows from the same session never sit on both sides.
 
 3b. **Every reported number comes from a sequential policy simulator** that replays the days in order with the exact live rules: one trade per account (NQ and/or MNQ legs), pending-entry time-to-live, setup windows, blackouts, daily profit/loss caps, lives mode, flat-by, slippage and commissions. Scoring every event independently would overstate trades per month and profit (overlapping setups can't all be taken live).
@@ -1730,6 +1739,18 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   (c) The Confirm click before 09:30 ET (§9b item 4) stays for XML gameplans, even with no review flag: it is the
   owner's check that the file is today's. An XML not confirmed before 09:30 ET doesn't trade that day, as for
   documents (§9b item 4).
+  **(e) Archived days use the XML where one exists (owner 2026-12-05).** For a date with a `GamePlan_NQ_<date>_Zones.xml`,
+  that XML is the day's gameplan and its written gameplan is not used: it is moved to `raw/gameplans/replaced/` (never
+  parsed; the step-20 shape comparison may still read it there, file level as decided). The step-20 zones-only
+  re-parse covers only dates with no XML. Filed 2026-12-05 (file level only, by name, size and checksum): 37 XMLs,
+  2026-10-08 … 2026-12-03, in `raw/gameplans/`; the 30 written gameplans of those dates in `replaced/` (none had been
+  parsed: the parsed archive is 2026-08-12 … 2026-10-06); still on written gameplans: 2026-08-12 … 2026-10-07 (the 30
+  parsed archive days and 10-07) and `Friday the 13th Gameplan.md` (no month in its name; kept until the owner dates
+  it, though 2026-11-13 has an XML). XML dates with no written gameplan: 10-23, 11-11, 11-13, 11-24, 11-25, 12-02, 12-03.
+  **Open (owner):** 30 further XMLs named `GamePlan_NQ_<YYYY-MM-DD>.xml` (no `_Zones`; 2026-08-20 … 2026-10-07, 14.6–53.2
+  KB against 6.0–17.9 KB for the `_Zones` files) were left untouched in Downloads: they don't match the accepted pattern, so
+  whether they are zone files for the archive days is the owner's call. `Downloads\_to_delete\` holds the four
+  `_ON_Zones` files and `10_22 Gameplan.pdf` (not byte-identical to the 10-22 `.md`; nothing deleted).
 - **Q-struct-report (owner 2026-11-17; report only, docs only, built at step 15; §7.1 Checking what it learned):** the
   owner asked for three additions to the step-15 training report, with no change to the model, its features or its
   training: (1) per level type and per two-type pair: touches, mean out-of-fold P(held), actual hold rate, mean net R,
