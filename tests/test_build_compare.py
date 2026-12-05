@@ -13,7 +13,6 @@ from nqbot.checks import build_compare as bc
 from nqbot.checks import feature_build as fb
 from nqbot.checks.step8b import Env
 from nqbot.config import load_features
-from nqbot.months import NotDevelopmentMonth
 from nqbot.storage import atomic_write_json
 
 LEDGER = {k: (f"2025-{k + 9:02d}" if k <= 3 else f"2026-{k - 3:02d}") for k in range(1, 13)}
@@ -98,8 +97,30 @@ def test_refusals(env):
         bc.compare(env, "aaa", "zzz")
     make_build(env, "sealed", days=("2026-08-12",))                   # ledger month 11
     make_build(env, "sealed2", days=("2026-08-12",))
-    with pytest.raises(NotDevelopmentMonth):
+    with pytest.raises(bc.CompareRefused, match="no finished session in the development months"):
         bc.compare(env, "sealed", "sealed2")
+
+
+def test_a_full_window_build_is_compared_on_its_development_months_only(env, monkeypatch):
+    """A months 1-12 build (step 14c's rebuild): the month-7+ sessions are left out by their file names, never
+    opened, and A need not have them (§7 rule 2b)."""
+    sealed = ("2026-04-01", "2026-08-12")                            # ledger months 7 and 11
+    make_build(env, "aaa")
+    root = make_build(env, "bbb", days=DAYS + sealed, new_col=True)
+    for iso in sealed:                                               # unreadable if opened
+        (root / "touches" / f"{iso}.parquet").write_bytes(b"not parquet")
+    asked = []
+    real = bc._finished_among
+
+    def spy(folder, days):
+        asked.extend(d.isoformat() for d in days)
+        return real(folder, days)
+
+    monkeypatch.setattr(bc, "_finished_among", spy)
+    path, ok = bc.report(env, "aaa", "bbb", ["stack_level_ids"])
+    text = path.read_text(encoding="utf-8")
+    assert ok and "2 sessions (2025-10-07 to 2025-10-08), every development-month session" in text
+    assert sorted(set(asked)) == list(DAYS)                          # no day summary of months 7+ was read
 
 
 def test_nan_and_nested_values_compare_by_value():

@@ -46,13 +46,13 @@ def build_folder(env: Env, key: str) -> Path:
 
 
 def finished_days(folder: Path, settings: dict | None = None) -> list[date]:
-    """The sessions with pass 2 done; with `settings`, any session outside the development months refuses before a
-    file is opened (§7 rule 2b)."""
-    files = sorted((folder / "days").glob("*.json"))
+    """The sessions with pass 2 done; with `settings`, only the development-month sessions, chosen from the file
+    names alone so no file of another month is opened (§7 rule 2b; a full-window build is compared on months 1-6,
+    as `step13 counts` reads it, owner 2026-11-20 Q-pre13d-months)."""
+    days = [date.fromisoformat(p.stem) for p in sorted((folder / "days").glob("*.json"))]
     if settings is not None:
-        for p in files:
-            months_mod.require_development(date.fromisoformat(p.stem), settings)
-    return _finished_among(folder, [date.fromisoformat(p.stem) for p in files])
+        days = [d for d in days if months_mod.month_index(d, settings) in months_mod.DEVELOPMENT]
+    return _finished_among(folder, days)
 
 
 def _finished_among(folder: Path, days: list[date]) -> list[date]:
@@ -119,7 +119,7 @@ def compare(env: Env, key_a: str, key_b: str, allow_new: list[str] | tuple[str, 
     fa, fb_ = build_folder(env, key_a), build_folder(env, key_b)
     days = finished_days(fb_, env.settings)
     if not days:
-        raise CompareRefused(f"build {key_b} has no finished session")
+        raise CompareRefused(f"build {key_b} has no finished session in the development months")
     have_a = set(_finished_among(fa, days))     # only B's sessions of A are opened
     absent = [d for d in days if d not in have_a]
     if absent:
@@ -172,7 +172,8 @@ def report(env: Env, key_a: str, key_b: str, allow_new: list[str] | tuple[str, .
     res = compare(env, key_a, key_b, allow_new)
     days = res["days"]
     lines = [f"# Build files compared: A {key_a} vs B {key_b}", "",
-             f"{len(days)} sessions ({days[0]} to {days[-1]}), every session build B finished. B may add: "
+             f"{len(days)} sessions ({days[0]} to {days[-1]}), every development-month session build B finished "
+             f"(months {months_mod.DEVELOPMENT[0]}-{months_mod.DEVELOPMENT[-1]}; other months are never opened). B may add: "
              f"{', '.join(res['allow_new']) or 'nothing'}. Result: **{'PASS' if res['ok'] else 'FAIL'}**.", "",
              "| folder | files | differ |", "|---|---:|---:|"]
     for name, c in res["per"].items():

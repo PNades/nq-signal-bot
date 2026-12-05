@@ -1634,8 +1634,8 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   `nqbot review cut-check` now also counts any developing VAH / VAL point after T: **PASS on all 100** (0 answered).
   The step-14c candidate list is under Q-trenddir.
 - **Q-step14c (owner 2026-12-04; step 14c, the corrections after the review round; ✅ every item decided by the owner
-  2026-12-04; built 2026-12-04, `features_version` 41, feature_spec F11.8–F11.13; waiting for the owner's commit and
-  the rebuild).** Read-only on round `r20261123-ba2b9d-s1` (the real answers file only, 50 of 100 cards answered),
+  2026-12-04; built 2026-12-04, `features_version` 41, feature_spec F11.8–F11.13; committed 960c0b9, rebuilt and
+  checked 2026-12-05).** Read-only on round `r20261123-ba2b9d-s1` (the real answers file only, 50 of 100 cards answered),
   its cards and sidecars and build ba2b9d4c6a70's rows (development months only). **Spread of the 50:** months 1–6
   8 / 8 / 11 / 7 / 7 / 9 (of 18 / 15 / 18 / 16 / 15 / 18), 43 sessions, stack count 1 / 2 / 3+ 14 / 16 / 20, style
   (c) / (d) 28 / 22, lost 10 of 20, never-take 4 of 10, level groups nodes 10, vwap 10, profile 10, golden zone 9,
@@ -1683,7 +1683,14 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
   (`feature_build.out_dir`; a key with no folder yet gets the current version's; two folders for one key refuse).
   C1 applied 2026-12-04: `nqbot review extras r20261123-ba2b9d-s1` (100 sidecars, the developing VAH/VAL equal the
   stored row on 100/100), `review cut-check` PASS; every served card now reads with 49 / against 41 / neither 10, as
-  stored (a panel started before needs a restart to merge the fix).
+  stored (a panel started before needs a restart to merge the fix). **Rebuild done 2026-12-05** (commit 960c0b9):
+  build 721ee9eaa8b2 (253/253 chunks, ≈ 23 h; months 1–6 events unchanged), labels 8df1c0ade0a6 (125/125, identity
+  check identical, row counts as 5d179409bf74), `step13 compare-builds ba2b9d4c6a70 721ee9eaa8b2` with the 16 columns
+  allowed **PASS** (125 sessions, every file equal in all 10 folders, every new column seen in touches and decision
+  rows), `step13 counts` as before (41,628 events, 254 with > 5 style-(c) firings). **Found while comparing (owner OK
+  2026-12-05):** `compare-builds` refused a full-window build at its first month-7 file name (nothing opened); it now
+  compares a build's development-month sessions only, chosen by file name, other months never opened, as `step13
+  counts` reads a full build (Q-pre13d-months); refused only if no development session is left.
 - **Q-struct-report (owner 2026-11-17; report only, docs only, built at step 15; §7.1 Checking what it learned):** the
   owner asked for three additions to the step-15 training report, with no change to the model, its features or its
   training: (1) per level type and per two-type pair: touches, mean out-of-fold P(held), actual hold rate, mean net R,
