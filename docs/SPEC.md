@@ -1864,7 +1864,14 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
     review code, outside both keys; only "2" is read). (1)'s `labels-plan --months 7-9` and this label change were
     checked to leave build key 721ee9eaa8b2 and labels key 8df1c0ade0a6 unchanged. The 4 finished queue entries cleared 2026-12-05. Retired builds
     under `processed/features/` (42 folders, ≈ 70 GB) listed with size and references for the owner; deletion only
-    of unreferenced ones after his OK, always keeping 721ee9eaa8b2 with its labels and ba2b9d4c6a70.
+    of unreferenced ones after his OK, always keeping 721ee9eaa8b2 with its labels and ba2b9d4c6a70. **Done
+    2026-12-05 (owner OK):** no open item needs the 39 "records only" builds (Q-floor-retrain and Q-v2 Idea 7 re-fit
+    on step 19's own training months, Idea 6 repeats on the current build, 13c's figures are in its reports and
+    `jobs/step13_tune/winners.json`), so the 39 folders were deleted, keeping 721ee9eaa8b2, ba2b9d4c6a70,
+    b958fe6e42aa (the preview review round) and every report naming them; SSD D: free 780.9 → 838.9 GB.
+  - **(1) done 2026-12-05:** the months 7–9 labels under 8df1c0ade0a6 (commit and pin 30530d9): 62 of 62 sessions
+    (2026-04-01 … 06-30), identity check identical on all, 8,222,718 pairs, labeler 0.29 h + identity re-run 0.28 h,
+    0.19 GB; counts-only report `<reports_dir>/step13/labels_8df1c0ade0a6_months_7-9.md`.
 - **Q-struct-report (owner 2026-11-17; report only, docs only, built at step 15; §7.1 Checking what it learned):** the
   owner asked for three additions to the step-15 training report, with no change to the model, its features or its
   training: (1) per level type and per two-type pair: touches, mean out-of-fold P(held), actual hold rate, mean net R,
