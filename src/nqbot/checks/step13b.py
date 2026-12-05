@@ -11,7 +11,10 @@
 - job `step13_slippage` (`slippage-plan`, `slippage-day D`, `slippage-report`): the `exit_slippage_ticks` measurement
   from `mbp-1` (§12 step 13) and the `be_offset_ticks` re-check (Q-dryrun13 (14b));
 - job `step13_labels` (`labels-plan [--firings-ok] [--set k=v]`, `labels-day D`, `labels-report`): the labeler
-  (`labeler/`) on the slot-1 build's development months (months 1-6, never 7-12; owner 2026-11-20), its own key, the low-RR extension's identity check on every session and the RR-band counts;
+  (`labeler/`) on the slot-1 build's development months (months 1-6, never 7-12; owner 2026-11-20), its own key, the low-RR extension's identity check on every session and the RR-band counts; `labels-plan --months 7-9`
+  (owner 2026-12-05, SPEC §13 Q-dryrun15 (1)) labels the walk-forward test months 7-9 under the same labels key (the
+  key covers `labeler/` only, so months 1-9 are one label set for step 15) with a counts-only report (no outcome
+  statistic, §7 rule 2b); months 10-12 and the top-up months never;
 - `budget`: the step-13 budget re-estimated from the measured months 1-4 rebuild (Q-step12, Q-step13plan (7)).
 """
 
@@ -40,6 +43,8 @@ from nqbot.storage import atomic_write_json, atomic_write_text
 
 JOB_SLIP, JOB_LABELS = "step13_slippage", "step13_labels"
 REPORT_CHUNK = "report"
+REPORT_COUNTS_CHUNK = "report_counts"   # the months 7-9 labels' counts-only report (owner 2026-12-05, Q-dryrun15 (1))
+WALK_FORWARD_LABEL_MONTHS = "7-9"
 MONTHS_14 = (1, 2, 3, 4)
 FIRINGS_ALERT = 5          # owner 2026-11-10 (Q-step13b (2)): more style-(c) firings than this on any event: tell the owner
 SMALL_BUCKET = 100         # §7 rule 6: a bucket under ~100 events is flagged
@@ -78,6 +83,15 @@ def sessions_dev(env: Env, doc: dict) -> list[date]:
     days = sessions_in(env, doc, months_mod.DEVELOPMENT)
     for d in days:
         months_mod.require_development(d, env.settings)
+    return days
+
+
+def sessions_walk_forward(env: Env, doc: dict) -> list[date]:
+    """The plan's walk-forward test sessions (months 7-9, §7 rule 2b; owner 2026-12-05, Q-dryrun15 (1)): labelled for
+    step 15's folds with a counts-only report. Each day is checked against the ledger once more."""
+    days = sessions_in(env, doc, months_mod.WALK_FORWARD)
+    for d in days:
+        months_mod.require_development(d, env.settings, months_mod.WALK_FORWARD)
     return days
 
 
@@ -146,11 +160,19 @@ def _label_params(env: Env, overrides: dict | None):
         raise Refused(str(e)) from None
 
 
-def labels_plan(env: Env, firings_ok: bool = False, overrides: dict | None = None) -> dict[str, Any]:
+def labels_plan(env: Env, firings_ok: bool = False, overrides: dict | None = None,
+                walk_forward: bool = False) -> dict[str, Any]:
+    """The job's labels plan: the build's development months (months 1-6 at most, owner 2026-11-20), or with
+    `walk_forward` its months 7-9 (owner 2026-12-05, Q-dryrun15 (1); the same labels key, a counts-only report)."""
     from nqbot.labeler import params as lp
 
     doc = build_doc(env)
-    days = sessions_dev(env, doc)   # months 1-6 of the build, never 7-12 (owner 2026-11-20)
+    if walk_forward:
+        days = sessions_walk_forward(env, doc)
+        if not days:
+            raise Refused(f"build {doc['key']} covers no session of months {WALK_FORWARD_LABEL_MONTHS}")
+    else:
+        days = sessions_dev(env, doc)   # months 1-6 of the build, never 7-12 (owner 2026-11-20)
     missing = [d for d in days if d not in set(built_among(env, doc, days))]
     if missing:
         raise Refused(f"the months {dev_months(env, days)} of build {doc['key']} are not complete ({len(missing)} "
@@ -164,8 +186,11 @@ def labels_plan(env: Env, firings_ok: bool = False, overrides: dict | None = Non
     lkey = lp.label_key(doc["key"], p)
     plan = {"build_key": doc["key"], "label_key": lkey, "overrides": overrides or {}, "sessions": [d.isoformat()
             for d in days], "firings_ok": firings_ok, "params": lp.describe(p), "written": datetime.now(ET).isoformat()}
+    if walk_forward:
+        plan["walk_forward"] = True
     atomic_write_json(labels_plan_file(env), plan)
-    atomic_write_json(out_dir(env, doc) / "labels" / lkey / "label_plan.json", plan)
+    name = f"label_plan_months_{WALK_FORWARD_LABEL_MONTHS}.json" if walk_forward else "label_plan.json"
+    atomic_write_json(out_dir(env, doc) / "labels" / lkey / name, plan)
     return plan
 
 
@@ -275,7 +300,10 @@ def labelled(env: Env, key: str, lkey: str, day: date) -> bool:
 
 
 def _label_day(env: Env, plan: dict, doc: dict, p, day: date) -> dict[str, Any]:
-    months_mod.require_development(day, env.settings)
+    if plan.get("walk_forward"):   # never months 10-12 or a top-up month (owner 2026-12-05, Q-dryrun15 (1))
+        months_mod.require_development(day, env.settings, months_mod.WALK_FORWARD)
+    else:
+        months_mod.require_development(day, env.settings)
     if day.isoformat() not in plan["sessions"]:
         raise Refused(f"{day} is not a session of the labels plan")
     t0 = _time.monotonic()
@@ -305,11 +333,47 @@ def labels_chunk_ids(env: Env) -> list[str]:
     plan = json.loads(labels_plan_file(env).read_text(encoding="utf-8")) if labels_plan_file(env).exists() else None
     if plan is None:
         return []
-    return [f"l:{d}:{plan['label_key']}" for d in plan["sessions"]] + [f"{REPORT_CHUNK}:{plan['label_key']}"]
+    report = REPORT_COUNTS_CHUNK if plan.get("walk_forward") else REPORT_CHUNK
+    return [f"l:{d}:{plan['label_key']}" for d in plan["sessions"]] + [f"{report}:{plan['label_key']}"]
+
+
+def labels_counts_report(env: Env) -> Path:
+    """The months 7-9 labels' report (owner 2026-12-05, Q-dryrun15 (1); §7 rule 2b): counts only (sessions, pairs, the
+    identity check, time, disk), no outcome, fill, gap-rule or RR statistic of these months."""
+    plan, doc, _p = load_labels_plan(env)
+    if not plan.get("walk_forward"):
+        raise Refused("the counts-only report is for a months 7-9 labels plan (`labels-plan --months 7-9`)")
+    rows, failed = [], []
+    for d in plan["sessions"]:
+        s = label_paths(env, doc, plan["label_key"], date.fromisoformat(d))["summary"]
+        if identity_failed_file(s).exists():
+            failed.append(d)
+        if s.exists():
+            rows.append((d, json.loads(s.read_text(encoding="utf-8"))))
+    pairs = sorted(x.get("pairs", 0) for _, x in rows)
+    lines = [f"# Labels on months {WALK_FORWARD_LABEL_MONTHS} (walk-forward test months): build {doc['key']}, labels "
+             f"{plan['label_key']}", "",
+             "Counts only (owner 2026-12-05, SPEC §13 Q-dryrun15 (1); §7 rule 2b): no outcome, fill, gap-rule or RR "
+             "statistic of these months. The same labels key as months 1-6, so months 1-9 are one label set.", "",
+             f"- Sessions labelled {len(rows)} of {len(plan['sessions'])}"
+             + (f" ({plan['sessions'][0]} to {plan['sessions'][-1]})" if plan["sessions"] else ""),
+             f"- Identity check of the low-RR extension (Q-flexfarm (1)): sessions checked "
+             f"{sum(1 for _, x in rows if 'identity_ok' in x) + len(failed)}; all identical: "
+             f"{all(x.get('identity_ok') for _, x in rows) and not failed}" + (f" (FAILED: {', '.join(failed)})" if failed else ""),
+             f"- Pairs {sum(pairs):,}" + (f"; per session min {pairs[0]:,}, median {pairs[len(pairs) // 2]:,}, max "
+                                           f"{pairs[-1]:,}" if pairs else ""),
+             f"- Labeler {sum(x.get('label_sec', 0) for _, x in rows) / 3600:.2f} h (+ identity re-run "
+             f"{sum(x.get('identity_sec', 0) for _, x in rows) / 3600:.2f} h); disk "
+             f"{sum(sum(x.get('bytes', {}).values()) for _, x in rows) / 2**30:.2f} GB"]
+    path = report_dir(env) / f"labels_{plan['label_key']}_months_{WALK_FORWARD_LABEL_MONTHS}.md"
+    atomic_write_text(path, "\n".join(lines) + "\n")
+    return path
 
 
 def labels_report(env: Env) -> Path:
     plan, doc, _p = load_labels_plan(env)
+    if plan.get("walk_forward"):   # months 7-9: counts only, never the outcome tables below (Q-dryrun15 (1))
+        return labels_counts_report(env)
     rows = []
     failed = []
     bands: Counter = Counter()
@@ -378,8 +442,8 @@ class LabelsJob:
 
     def run_chunk(self, chunk_id: str, ctx: Any) -> dict[str, Any] | None:
         env = self._env(ctx)
-        if chunk_id.startswith(REPORT_CHUNK + ":"):
-            labels_report(env)
+        if chunk_id.startswith((REPORT_CHUNK + ":", REPORT_COUNTS_CHUNK + ":")):
+            labels_report(env)   # a months 7-9 plan gets the counts-only report
             return None
         _, d, _k = chunk_id.split(":")
         plan, doc, _p = load_labels_plan(env)

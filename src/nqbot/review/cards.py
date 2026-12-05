@@ -744,7 +744,7 @@ def member_labels(dd: DayData, ids: list[str]) -> list[str]:
     return [level_label(by_id[i]) if i in by_id else i for i in ids]
 
 
-STOP_NAMES = {"1": "near edge", "2": "far edge + buffer", "3": "next structure", "6": "range extreme"}
+STOP_NAMES = {"1": "swing extreme", "2": "far edge + buffer", "3": "next structure", "6": "range extreme"}
 
 
 def trade_payload(pair: dict[str, Any], fill: dict[str, Any] | None, direction: int) -> dict[str, Any]:

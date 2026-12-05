@@ -1215,7 +1215,10 @@ def _add_step13(sub: argparse._SubParsersAction) -> None:
     p.add_argument("date", type=_date)
     s13.add_parser("slippage-report", help="step 13b: the exit_slippage_ticks proposal and the be_offset_ticks re-check")
     p = s13.add_parser("labels-plan", help="step 13b: the labeler's plan and key on the slot-1 build's months 1-6 at "
-                                           "most, never 7-12 (then: nqbot run step13_labels)")
+                                           "most, or with --months 7-9 its walk-forward months under the same key "
+                                           "(counts-only report); never 10-12 (then: nqbot run step13_labels)")
+    p.add_argument("--months", choices=("1-6", "7-9"), default="1-6",
+                   help="7-9: the walk-forward test months for step 15 (owner 2026-12-05, SPEC §13 Q-dryrun15 (1))")
     p.add_argument("--firings-ok", action="store_true", help="the owner has read the style-(c) firing examples "
                                                               "(more than 5 on an event; owner 2026-11-10)")
     p.add_argument("--set", dest="overrides", action="append", default=[], metavar="KEY=VALUE",
@@ -1290,7 +1293,8 @@ def _run_step13(args: argparse.Namespace, settings, paths, log) -> int:
         elif args.check == "slippage-report":
             print(s13b.slippage_report(env))
         elif args.check == "labels-plan":
-            plan = s13b.labels_plan(env, args.firings_ok, fb.parse_overrides(args.overrides) if args.overrides else None)
+            plan = s13b.labels_plan(env, args.firings_ok, fb.parse_overrides(args.overrides) if args.overrides else None,
+                                    walk_forward=args.months == "7-9")
             done, total = record_plan(paths, s13b.JOB_LABELS, s13b.labels_chunk_ids(env))
             print(f"{s13b.JOB_LABELS}: labels key {plan['label_key']} on build {plan['build_key']}; {done}/{total} "
                   f"chunks done; run: uv run nqbot run {s13b.JOB_LABELS} --until HH:MM")

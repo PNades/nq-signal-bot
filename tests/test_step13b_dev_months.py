@@ -4,6 +4,7 @@ Synthetic builds only: every month's files are written, so a leak would show."""
 
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import pytest
@@ -125,3 +126,70 @@ def test_13c_keeps_its_months_1_to_4_tuning_set(env, monkeypatch):
     doc = _fake_build(env, monkeypatch, range(1, 13))
     assert s13.sessions_14(env, doc) == [d for m in range(1, 5) for d in DAYS[m]]
     assert s13.built_days(env, doc) == s13.sessions_14(env, doc)
+
+
+# --- months 7-9 labels (owner 2026-12-05, SPEC §13 Q-dryrun15 (1)): the same labels key, a counts-only report ---------
+
+def test_labels_plan_months_7_to_9_same_key_and_never_sealed(env, monkeypatch):
+    sealed = [d for m in range(10, 13) for d in DAYS[m]]
+    _fake_build(env, monkeypatch, range(1, 13), skip=sealed)          # months 10-12 not built: they never hold it up
+    dev = s13.labels_plan(env, firings_ok=True)
+    seen = _watch_reads(monkeypatch)
+    wf = s13.labels_plan(env, firings_ok=True, walk_forward=True)
+    assert wf["sessions"] == [d.isoformat() for m in range(7, 10) for d in DAYS[m]]
+    assert wf["label_key"] == dev["label_key"] and wf["walk_forward"] is True and "walk_forward" not in dev
+    assert {months_mod.month_index(d, env.settings) for d in seen} <= set(range(7, 10))   # no sealed file opened
+    ids = s13.labels_chunk_ids(env)
+    assert ids[:-1] == [f"l:{d}:{wf['label_key']}" for d in wf["sessions"]]
+    assert ids[-1] == f"{s13.REPORT_COUNTS_CHUNK}:{wf['label_key']}"      # not the months 1-6 report's chunk id
+    base = s13.out_dir(env, {"key": "k13d"}) / "labels" / wf["label_key"]
+    assert (base / "label_plan.json").exists() and (base / "label_plan_months_7-9.json").exists()
+    assert "walk_forward" not in json.loads((base / "label_plan.json").read_text(encoding="utf-8"))  # 1-6 copy kept
+
+
+def test_labels_plan_months_7_to_9_refuses_an_unfinished_month_and_keeps_the_firings_guard(env, monkeypatch):
+    _fake_build(env, monkeypatch, range(1, 13), skip=[DAYS[9][1]])
+    with pytest.raises(s13.Refused, match=f"months 7-9 of build k13d are not complete .*first {DAYS[9][1]}"):
+        s13.labels_plan(env, firings_ok=True, walk_forward=True)
+    _fake_build(env, monkeypatch, range(1, 13))
+    with pytest.raises(s13.Refused, match="style-\\(c\\) firings"):
+        s13.labels_plan(env, walk_forward=True)
+
+
+def test_labels_plan_months_7_to_9_on_a_months_1_to_6_build_is_refused(env, monkeypatch):
+    _fake_build(env, monkeypatch, range(1, 7))
+    with pytest.raises(s13.Refused, match="covers no session of months 7-9"):
+        s13.labels_plan(env, firings_ok=True, walk_forward=True)
+
+
+@pytest.mark.parametrize("month", [6, 10, 12])
+def test_a_months_7_to_9_plan_never_labels_another_month(env, monkeypatch, month):
+    d = DAYS[month][0]
+    monkeypatch.setattr(s13, "load_labels_plan", lambda env_: ({"sessions": [d.isoformat()], "label_key": "lk",
+                                                                "walk_forward": True}, {"key": "k13d"}, object()))
+    with pytest.raises(months_mod.NotDevelopmentMonth):
+        s13.labels_day(env, d)
+
+
+def test_the_months_7_to_9_report_is_counts_only(env, monkeypatch):
+    days = [d for m in range(7, 10) for d in DAYS[m]]
+    plan = {"sessions": [d.isoformat() for d in days], "label_key": "lk", "walk_forward": True}
+    monkeypatch.setattr(s13, "load_labels_plan", lambda env_: (plan, {"key": "k13d"}, object()))
+    for i, d in enumerate(days):
+        atomic_write_json(s13.label_paths(env, {"key": "k13d"}, "lk", d)["summary"],
+                          {"pairs": 100 + i, "fills": 40, "label_sec": 36.0, "identity_sec": 3.6, "identity_ok": True,
+                           "bytes": {"pairs": 2**20}, "rr_bands": {"c|stop_limit|1-2|base": 7},
+                           "gap_rule": {"stop": {"exits": 9, "changed": 3, "mean_extra_ticks": 2.0}}})
+    text = s13.labels_report(env).read_text(encoding="utf-8")          # the by-hand report routes to counts only
+    assert text.startswith("# Labels on months 7-9 (walk-forward test months): build k13d, labels lk")
+    assert "Sessions labelled 6 of 6" in text and "all identical: True" in text and "Pairs 615" in text
+    for word in ("fills", "gap rule", "RR band", "stop_limit", "changed"):
+        assert word not in text                                          # no outcome, fill or RR statistic
+    assert s13.labels_counts_report(env).name == "labels_lk_months_7-9.md"
+
+
+def test_the_counts_report_refuses_a_months_1_to_6_plan(env, monkeypatch):
+    monkeypatch.setattr(s13, "load_labels_plan", lambda env_: ({"sessions": [], "label_key": "lk"}, {"key": "k13d"},
+                                                               object()))
+    with pytest.raises(s13.Refused, match="counts-only report is for a months 7-9"):
+        s13.labels_counts_report(env)
