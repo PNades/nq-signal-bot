@@ -87,7 +87,7 @@ def fit_arm(d: s15.Data, plan: dict[str, Any], arm: str, name: str) -> dict[str,
     if doc is not None and doc.get("excluded") == sorted(ex):     # the same inputs left out, else fitted again
         return doc
     return st.run_fit(d.rows, d.snap, d.bank, name, plan["variant"], d.env.settings, d.threads, out, d.digest,
-                      d.inp.key, d.inp.lkey, log=d.env.echo, stop=d.stop, exclude=ex)
+                      d.inp.key, d.inp.lkey, log=d.env.echo, stop=d.stop, exclude=ex, rare=d.rare)
 
 
 def report(d: s15.Data, plan: dict[str, Any]):

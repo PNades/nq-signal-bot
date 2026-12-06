@@ -88,7 +88,10 @@ def make_build(env, months=tuple(range(1, 10)), extra_days=(SEALED_DAY, TOPUP_DA
             rows.append({"event_id": eid, "zone_id": f"z{i}", "touch_group_id": f"{iso}-g{i // 2}", "day": iso,
                          "ts": ts, "touch_idx": i, "tradeable": True, "f_signal": sig, "f_noise": float(rng.normal()),
                          "day_const": dconst, "qqq_svx6m": 20 + dconst, "cat_col": "a" if i % 2 else "b",
-                         "touch_price": 21000.0 + i,
+                         "touch_price": 21000.0 + i, "open_outside_prev_va_em": 0.1 * abs(dconst),
+                         "ib_side_vs_trade": (int(rng.integers(-1, 2)) if ts >= ns(d, 10, 0) else None),
+                         "value_accept_trade_min": int(rng.integers(-20, 21)),
+                         "vwap0930_z_trade": float(rng.normal()),
                          "dt_vwap_crosses": 3,
                          "primary_minutes_since_cross": float(rng.integers(1, 60)) if post else None,
                          "primary_xb_depth": float(rng.random() * 10) if post else None,
@@ -610,3 +613,72 @@ def test_the_day_identifier_check(env):
     text = s15d.report(d, dp).read_text(encoding="utf-8")
     assert "| 6 | x6 |" in text and "| 7 |" not in text and "95% day-block interval" in text
     assert s15d.fit_arm(d, dp, "no_tempest_vol", "cf1")["excluded"] == ["qqq_svx6m"]    # cached, not refitted
+
+
+# --- es_member_types rare values (owner 2026-12-05, Q-dryrun15 (17)) ------------------------------------------------
+
+def test_rare_and_unseen_categories_read_as_other(env):
+    rows, dt, bank, snap = _rows_bank(env)
+    v = np.array(["common"] * len(rows.y), dtype=object)
+    train_months = np.isin(rows.month, [1, 2, 3, 4])
+    v[np.flatnonzero(train_months)[:3]] = "rare"              # 3 training events: under the minimum
+    v[np.flatnonzero(rows.month == 5)[:5]] = "unseen"          # never in x5's training rows
+    v[np.flatnonzero(rows.month == 5)[5]] = None               # a null stays null
+    v[np.flatnonzero(rows.month == 8)] = "late"                # 96 events of a later month: not counted for x5
+    rows.cat_vals["es_member_types"] = v
+    rule = st.rare_rule(MS)
+    assert rule == {"es_member_types": 100}
+    cols, maps = st.fit_columns(rows, train_months & rows.ok, "full", rare=rule)
+    assert maps["es_member_types"] == ["common", st.OTHER] and maps["cat_col"] == ["a", "b"]   # other columns untouched
+    m5 = rows.month == 5
+    x = st.matrix(rows, ["es_member_types"], maps, m5)[:, 0]
+    vals = v[m5]
+    assert (x[vals == "unseen"] == 1.0).all() and (x[vals == "common"] == 0.0).all() and np.isnan(x[[
+        i for i, a in enumerate(vals) if a is None]]).all()
+    doc = st.run_fit(rows, snap, bank, "x5", "full", env.settings, 2, env.paths.data_dir / "fr", "dg", KEY, LKEY,
+                     log=lambda *_: None, rare=rule)
+    assert doc["cat_maps"]["es_member_types"] == ["common", st.OTHER]
+    X = st.design(rows, snap, bank, doc, m5)                    # predicting reads the saved map
+    j = doc["names"].index("es_member_types")
+    assert (X[vals == "unseen", j] == doc["cat_maps"]["es_member_types"].index(st.OTHER)).all()
+    # without the rule the unseen value is null, as before
+    _, plain = st.fit_columns(rows, train_months & rows.ok, "full")
+    assert plain["es_member_types"] == ["common", "rare"]
+    assert np.isnan(st.matrix(rows, ["es_member_types"], plain, m5)[vals == "unseen", 0]).all()
+
+
+
+# --- morning inputs for the day-type model (owner 2026-12-05, Q-dryrun15 (18)) --------------------------------------
+
+def test_a_snapshot_reads_the_latest_touch_at_or_before_it():
+    from nqbot.checks import step15_dtmorning as s15m
+
+    touch_t = np.array([50, 10, 30, 40], dtype=np.int64) * 60 * 10**9
+    vals = np.array([-3.0, 1.0, np.nan, -2.0])          # the 30-minute touch has no value
+    snap = np.array([5, 10, 35, 45, 60], dtype=np.int64) * 60 * 10**9
+    v, age = s15m.latest_values(snap, touch_t, vals, absolute=True)
+    assert np.isnan(v[0]) and v[1] == 1.0 and v[2] == 1.0 and v[3] == 2.0 and v[4] == 3.0     # absolute: |-2|, |-3|
+    assert np.isnan(age[0]) and age[1] == 0 and age[2] == 25 and age[3] == 5 and age[4] == 10
+    signed, _ = s15m.latest_values(snap, touch_t, vals, absolute=False)
+    assert signed[4] == -3.0
+
+
+def test_the_morning_inputs_comparison(env):
+    from nqbot.checks import step15_dtmorning as s15m
+
+    make_build(env)
+    inp = im.open_inputs(env.paths.data_dir, env.settings, KEY, LKEY, months=s15.DEV)
+    dt = dtm.load(inp, s15.DEV, env.features)
+    X, A = s15m.morning_columns(inp, dt)
+    j = list(s15m.EXTRA).index("ib_outside")
+    early = dt.row_min.astype(int) == 30                   # 10:00: touches from 10:00 on carry the IB side
+    assert np.isin(X[~np.isnan(X[:, j]), j], [0.0, 1.0]).all() and (X[:, list(s15m.EXTRA).index(
+        "value_accept_abs_min")][~np.isnan(X[:, 2])] >= 0).all()
+    assert (A[~np.isnan(A)] >= 0).all() and early.any()
+    ext = s15m.extended(dt, X)
+    assert ext.names == dt.names + list(s15m.EXTRA) and ext.X.shape[1] == 12
+    path = s15m.report(env, KEY, LKEY)
+    text = path.read_text(encoding="utf-8")
+    assert "| 10:00 |" in text and "8 + morning 4" in text and "| x7 |" in text and "| x8 |" not in text
+    plan = s15m.morning_plan(env, KEY, LKEY)
+    assert s15m.load_plan(env)["chunks"] == [f"report@{plan['digest']}"]

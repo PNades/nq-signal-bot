@@ -126,7 +126,9 @@ class Data:
         self.inp = inp_mod.open_inputs(env.paths.data_dir, env.settings, plan["build_key"], plan["labels_key"])
         self.rows = st.load_rows(self.inp, inp_mod.STEP15_MONTHS, log=env.echo)
         self.dt = dtm.load(self.inp, inp_mod.STEP15_MONTHS, env.features)
-        self.bank = dtm.Bank(self.dt, model_settings.load())
+        self.models = model_settings.load()
+        self.rare = st.rare_rule(self.models)
+        self.bank = dtm.Bank(self.dt, self.models)
         self.snap = st.snapshot_rows(self.rows, self.dt)
         self.digest = plan["digest"]
 
@@ -137,7 +139,7 @@ class Data:
             return doc
         return st.run_fit(self.rows, self.snap, self.bank, name, variant, self.env.settings, self.threads,
                           fits_dir(self.env), self.digest, self.inp.key, self.inp.lkey, log=self.env.echo,
-                          stop=self.stop)
+                          stop=self.stop, rare=self.rare)
 
     def booster(self, name: str, variant: str):
         import lightgbm as lgb

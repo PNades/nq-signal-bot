@@ -1977,6 +1977,32 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
     a value with fewer than N = 100 events in that fit's training rows (§7 rule 6's minimum bucket), or not seen there,
     is read as one value `other`; N from the training months only. (5) `n_node_normal` is 0 on every months 1-6 touch:
     a dead column, left in now, dropped at step 19's rebuild.
+  - (17) **Owner 2026-12-05 on (16):** (a) the keep rule confirmed: a fit keeps P(trend) if at least one snapshot time
+    passes its gate. (b) **`es_member_types` rare values approved and built:** in each fit, a value with fewer than
+    100 events in that fit's training rows, or never seen in them, is read as one value "other"; counted on the
+    training months only (`config/models.yaml` `structure_model.rare_category_columns` / `rare_category_min_events`,
+    `structure.OTHER`; the saved map ends in "other", so predicting reads unseen values the same way; nulls stay null;
+    `MODEL_VERSION` 4; test `test_rare_and_unseen_categories_read_as_other`). On x7's training rows (months 1-6) 23
+    values keep their own code and 1,305 events read as "other". All model changes of (16) and (17) go into one
+    `step15_lower` rerun, then `step15_dayid`, when the owner says so.
+  - (18) **Day-type model additions (owner 2026-12-05, from an outside list of common regime signals):** (1) **Now, no
+    rebuild, report only (job `step15_dtmorning`, months 1-6):** four stored columns known by 10:00-10:30, as
+    direction-free inputs: `open_outside_prev_va_em` (the direction-free form of `open_vs_prev_va`, known at 09:30),
+    `ib_outside` = |`ib_side_vs_trade`| (price beyond the IB band either side, from the 10:00 lock),
+    `value_accept_abs_min` = |`value_accept_trade_min`| and `vwap0930_abs_z` = |`vwap0930_z_trade`| (the last two
+    signed to the trade in the build, so taken unsigned). The build stores them on the touch rows only, so each
+    snapshot reads its session's latest RTH touch at or before it (no lookahead; on months 1-6 the latest touch is a
+    median 1-3.5 minutes old, p90 up to about 20 minutes after 13:00; `ib_outside` is empty at the 10:00 snapshot,
+    the IB locking at 10:00); exact snapshot values come with step 19's rebuild. The day-type model is fitted with
+    the current 8 inputs and with the 8 + these 4 under the same C search and per-time gating; the report gives the
+    out-of-fold log loss by snapshot time, each fit's open times, keep / drop and C. The main fits keep the 8 inputs
+    (12 would need `daytype_max_features` raised); the owner decides after. (2) **Proposed for step 19's rebuild (not
+    built now)**, new day-type columns, each judged by step 19's ablation like any other input: one-timeframing on
+    30-minute bars since 09:30 (consecutive bars with higher highs and higher lows, or lower highs and lower lows),
+    Kaufman's efficiency ratio of the RTH session so far (`er_so_far` exists as a challenger input; at step 19 a
+    day-type input candidate), developing-POC migration since the open, the overnight range vs ATR, and the opening
+    gap vs the previous close and vs the previous range. CVD-vs-price agreement goes with step 17's order-flow
+    features.
 - **Q-struct-report (owner 2026-11-17; report only, docs only, built at step 15; §7.1 Checking what it learned):** the
   owner asked for three additions to the step-15 training report, with no change to the model, its features or its
   training: (1) per level type and per two-type pair: touches, mean out-of-fold P(held), actual hold rate, mean net R,

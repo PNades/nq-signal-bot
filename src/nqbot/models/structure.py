@@ -16,6 +16,11 @@
   training rows, and each categorical column's codes are its training rows' sorted values (a value unseen there is
   null); both are saved with the fit and reused wherever it predicts, so a fit never depends on the other months
   loaded beside it.
+- **Rare categories (owner 2026-12-05, §13 Q-dryrun15 (17)):** for the columns in `config/models.yaml`
+  `structure_model.rare_category_columns` (`es_member_types`), a value with fewer than `rare_category_min_events`
+  (100, §7 rule 6's minimum bucket) events in the fit's training rows, or never seen in them, is read as one value
+  `OTHER`, counted on the training rows only; the saved map ends in `OTHER`, so predicting reads unseen values the same
+  way.
 - **Cache (review findings 1, 2):** a fit is reused only under the same settings digest, which covers the model
   settings and the source of the model code (`CODE_FILES`), so any change refits.
 """
@@ -24,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -35,7 +41,8 @@ from nqbot.models import daytype_model as dtm
 from nqbot.models import lgbm
 from nqbot.tuning import structure_inputs as si
 
-MODEL_VERSION = 3   # 3: P(trend) gated per snapshot time (Q-dryrun15 (16)); 2: each fit's own columns and codes
+MODEL_VERSION = 4   # 4: rare categories as OTHER (Q-dryrun15 (17)); 3: P(trend) gated per snapshot time (16); 2: own codes
+OTHER = "__other__"   # the folded value of a rare-category column (never a real value: real ones are type names)
 # the source the fits depend on (review finding 2): any change gives a new digest, so cached fits and chunks are redone
 CODE_FILES = ("models/daytype_model.py", "models/fliptest.py", "models/inputs.py", "models/lgbm.py",
               "models/model_settings.py", "models/structure.py", "tuning/structure_inputs.py", "tuning/stats.py")
@@ -134,10 +141,18 @@ def load_rows(inp, months, log=None) -> Rows:
                 ok, evs["post_cross_retest"].fill_null(False).to_numpy(), X, num, cat_vals, days)
 
 
-def fit_columns(rows: Rows, train: np.ndarray, variant: str, exclude: frozenset = frozenset()
-                ) -> tuple[list[str], dict[str, list]]:
+def rare_rule(models: dict[str, Any]) -> dict[str, int]:
+    """{column: the minimum training events a value needs to keep its own code} (config/models.yaml)."""
+    sm = models["structure_model"]
+    return {c: int(sm["rare_category_min_events"]) for c in sm["rare_category_columns"]}
+
+
+def fit_columns(rows: Rows, train: np.ndarray, variant: str, exclude: frozenset = frozenset(),
+                rare: dict[str, int] | None = None) -> tuple[list[str], dict[str, list]]:
     """(the fit's input columns, {categorical column: its codes' values}) from its training rows only; `exclude`:
-    columns left out (the step-15 day-identifier check, Q-dryrun15 (16))."""
+    columns left out (the step-15 day-identifier check, Q-dryrun15 (16)); `rare`: {column: minimum training events},
+    the rarer values folded into `OTHER`, which ends that column's map (Q-dryrun15 (17))."""
+    rare = rare or {}
     cols, maps = [], {}
     for j, c in enumerate(rows.num_names):
         if c in exclude:
@@ -147,16 +162,20 @@ def fit_columns(rows: Rows, train: np.ndarray, variant: str, exclude: frozenset 
     for c, v in rows.cat_vals.items():
         if c in exclude or (variant != "full" and is_cross_feature(c)):
             continue
-        vals = sorted({x for x in v[train].tolist() if x is not None})
-        if vals:
-            cols.append(c)
-            maps[c] = vals
+        counts = Counter(x for x in v[train].tolist() if x is not None)
+        if not counts:
+            continue
+        cols.append(c)
+        if c in rare:
+            maps[c] = sorted(x for x, n in counts.items() if n >= rare[c]) + [OTHER]
+        else:
+            maps[c] = sorted(counts)
     return cols, maps
 
 
 def matrix(rows: Rows, cols: list[str], cat_maps: dict[str, list], mask: np.ndarray) -> np.ndarray:
-    """Rows `mask` over `cols` (float32): numeric values as stored, categorical by the fit's codes (unseen = null); a
-    column the rows lack is null."""
+    """Rows `mask` over `cols` (float32): numeric values as stored, categorical by the fit's codes (unseen = null, or
+    `OTHER` where the map ends in it); a column the rows lack is null."""
     idx = {c: j for j, c in enumerate(rows.num_names)}
     n = int(mask.sum())
     out = np.full((n, len(cols)), np.nan, dtype=np.float32)
@@ -164,7 +183,8 @@ def matrix(rows: Rows, cols: list[str], cat_maps: dict[str, list], mask: np.ndar
         if c in cat_maps:
             if c in rows.cat_vals:
                 code = {v: float(i) for i, v in enumerate(cat_maps[c])}
-                out[:, k] = [code.get(x, np.nan) for x in rows.cat_vals[c][mask].tolist()]
+                miss = code.get(OTHER, np.nan)
+                out[:, k] = [np.nan if x is None else code.get(x, miss) for x in rows.cat_vals[c][mask].tolist()]
         elif c in idx:
             out[:, k] = rows.X[mask, idx[c]]
     return out
@@ -203,6 +223,7 @@ def code_digest() -> str:
 
 def settings_digest(settings: dict[str, Any], features: dict[str, Any], models: dict[str, Any]) -> str:
     blob = json.dumps({"lgbm": settings["lgbm_grid"], "daytype": models["daytype_model"],
+                       "structure": models["structure_model"],
                        "dt_inputs": features["daytype_inputs"], "dt_step": features["daytype_snapshot_min"],
                        "dt_max": features["daytype_max_features"], "embargo": lgbm.EMBARGO_SESSIONS,
                        "v": MODEL_VERSION, "code": code_digest()}, sort_keys=True, default=str)
@@ -225,7 +246,7 @@ def cached(fits_dir: Path, name: str, variant: str, digest: str, key: str, lkey:
 
 def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: str, settings: dict[str, Any],
             threads: int, fits_dir: Path, digest: str, key: str, lkey: str, log=print, stop=None,
-            exclude: frozenset = frozenset()) -> dict[str, Any]:
+            exclude: frozenset = frozenset(), rare: dict[str, int] | None = None) -> dict[str, Any]:
     """Fit one structure model and write its predictions for every event of its test month."""
     import time
 
@@ -240,7 +261,7 @@ def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: st
     lo, hi = int(rows.session_pos[rows.month == test_month].min()), int(rows.session_pos[rows.month == test_month].max())
     train = keep_rows & rows.ok & np.isin(rows.month, train_months) & lgbm.purge_mask(rows.session_pos, lo, hi)
     dt_keep = bank.keep(train_months)
-    names, cat_maps = fit_columns(rows, train, variant, exclude)
+    names, cat_maps = fit_columns(rows, train, variant, exclude, rare)
     X = matrix(rows, names, cat_maps, np.ones(len(rows.y), bool))
     cat_idx = [i for i, c in enumerate(names) if c in cat_maps]
     if dt_keep["keep"]:
