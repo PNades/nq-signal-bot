@@ -15,9 +15,14 @@ Q-dryrun15 (9)).
   predicting month h is, for its test rows, the day-type model trained on T; for a training row of month m, the model
   trained on (T ∩ months 1-4) − {m} if m ≤ 4 (cross-fitted, nested: never h or m), else on months 1…m−1 (expanding).
   `train_set_for` is that rule; the months 1-6 report uses it with T = 1-6 (cross-fitted 1-4, expanding 5-6).
+- **Per-time gating (owner 2026-12-05, §13 Q-dryrun15 (16); supersedes (9)'s time-interaction step):** for each
+  structure fit (training months T) and each snapshot time, the day-type model is used at that time only if, on T's
+  training months, its out-of-fold log loss at that time is lower than the base rate's predicted the same way (each
+  training set's own trend share); at a closed time P(trend) is the trend share of the training set that would have
+  predicted the row. The gates are judged on training months only and applied unchanged to the test month.
 - **Kept or dropped per fold (Q-dryrun15 (9), §7.2 item 2):** a structure fit uses P(trend) only if, on its own
-  training months, the out-of-fold log loss of those day-type predictions is lower than that of the base rate predicted
-  the same way (each training set's own trend share); never judged on a test month.
+  training months, the gated out-of-fold log loss is lower than the base rate's, i.e. at least one snapshot time is
+  open (no open time = a constant input, dropped); never judged on a test month.
 """
 
 from __future__ import annotations
@@ -162,6 +167,7 @@ class Bank:
         self.fallback = float(cfg["l2_c_fallback"])
         self.k = int(cfg["cv_folds"])
         self._fits: dict[frozenset, Logit] = {}
+        self._gates: dict[frozenset, dict[int, bool]] = {}
         self.search: dict[frozenset, dict[str, Any]] = {}
 
     def _rows(self, months) -> np.ndarray:
@@ -205,14 +211,42 @@ class Bank:
             return np.zeros(0, int), np.zeros(0), np.zeros(0)
         return np.concatenate(idx), np.concatenate(pm), np.concatenate(pb)
 
+    def gate(self, train_months) -> dict[int, bool]:
+        """{snapshot minute: the model beats the base rate there out of fold on these training months} (Q-dryrun15
+        (16)); a time with no training row is closed. Each session has one row per time, so a plain mean."""
+        key = frozenset(train_months)
+        if key not in self._gates:
+            r, pm, pb = self.oof(train_months)
+            y = self.data.y[self.data.row_sess[r]]
+            mins = self.data.row_min[r].astype(int)
+            g = {}
+            for t in sorted(set(self.data.row_min.astype(int).tolist())):
+                k = mins == t
+                g[t] = bool(k.any() and weighted_ll(pm[k], y[k], np.ones(k.sum())) <
+                            weighted_ll(pb[k], y[k], np.ones(k.sum())))
+            self._gates[key] = g
+        return self._gates[key]
+
+    def gated(self, months: frozenset, rows: np.ndarray, gate: dict[int, bool]) -> np.ndarray:
+        """P(trend) of snapshot rows `rows` from the model on `months`, the set's trend share at closed times."""
+        p = self.predict(months, rows)
+        closed = np.array([not gate.get(int(m), False) for m in self.data.row_min[rows]], dtype=bool)
+        if closed.any():
+            p[closed] = self.base(months)
+        return p
+
     def keep(self, train_months) -> dict[str, Any]:
-        """Q-dryrun15 (9): does P(trend) beat the base rate out of fold on these training months?"""
+        """Q-dryrun15 (9), (16): does the gated P(trend) beat the base rate out of fold on these training months?"""
         r, pm, pb = self.oof(train_months)
+        gate = self.gate(train_months)
         y = self.data.y[self.data.row_sess[r]]
         w = self.data.w[r]
-        lm, lb = weighted_ll(pm, y, w), weighted_ll(pb, y, w)
-        return {"keep": bool(lm < lb), "logloss": lm, "base_logloss": lb, "sessions": int(len(set(
-            self.data.row_sess[r].tolist())))}
+        open_ = np.array([gate[int(m)] for m in self.data.row_min[r]], dtype=bool)
+        pg = np.where(open_, pm, pb)
+        lm, lg, lb = weighted_ll(pm, y, w), weighted_ll(pg, y, w), weighted_ll(pb, y, w)
+        return {"keep": bool(lg < lb), "logloss": lm, "gated_logloss": lg, "base_logloss": lb,
+                "open_times": [t for t, o in gate.items() if o], "times": len(gate),
+                "sessions": int(len(set(self.data.row_sess[r].tolist())))}
 
 
 def weighted_ll(p: np.ndarray, y: np.ndarray, w: np.ndarray) -> float:

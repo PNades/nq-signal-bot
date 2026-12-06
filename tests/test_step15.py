@@ -87,7 +87,8 @@ def make_build(env, months=tuple(range(1, 10)), extra_days=(SEALED_DAY, TOPUP_DA
             ts = ns(d, 9, 45) + i * 12 * 60 * 10**9
             rows.append({"event_id": eid, "zone_id": f"z{i}", "touch_group_id": f"{iso}-g{i // 2}", "day": iso,
                          "ts": ts, "touch_idx": i, "tradeable": True, "f_signal": sig, "f_noise": float(rng.normal()),
-                         "day_const": dconst, "cat_col": "a" if i % 2 else "b", "touch_price": 21000.0 + i,
+                         "day_const": dconst, "qqq_svx6m": 20 + dconst, "cat_col": "a" if i % 2 else "b",
+                         "touch_price": 21000.0 + i,
                          "dt_vwap_crosses": 3,
                          "primary_minutes_since_cross": float(rng.integers(1, 60)) if post else None,
                          "primary_xb_depth": float(rng.random() * 10) if post else None,
@@ -364,7 +365,7 @@ def test_the_lower_job_end_to_end(env, monkeypatch):
     plan = s15.lower_plan(env, key=KEY, lkey=LKEY)
     d = s15.Data(env, plan, 2)
     dt_text = s15.chunk_dt(d).read_text(encoding="utf-8")
-    assert dt_text.count("not shown | (§7 rule 2b)") == 2            # x8, x9 train on months 7-8: no numbers
+    assert sum(1 for x in dt_text.splitlines() if x.startswith(("| x8 |", "| x9 |")) and "(§7 rule 2b)" in x) == 2
     assert set(json.loads((s15.report_dir(env) / "daytype.json").read_text(encoding="utf-8"))["keep"]) == {
         "cf1", "cf2", "cf3", "cf4", "x5", "x6", "x7"}
     with pytest.raises(s15.Step15Refused, match="needs fit cf4"):
@@ -411,6 +412,7 @@ def test_each_row_gets_p_trend_from_the_right_day_type_model(env, monkeypatch):
         return np.full(len(snap_rows), 0.5)
 
     monkeypatch.setattr(bank, "predict", fake_predict)
+    monkeypatch.setattr(bank, "gate", lambda T: {int(m): True for m in dt.row_min})     # every time open
     st.p_trend_for(rows, snap, bank, (1, 3, 4), 2, np.isin(rows.month, [1, 2, 3, 4]))      # cf2
     assert seen == {1: {frozenset({3, 4})}, 3: {frozenset({1, 4})}, 4: {frozenset({1, 3})},
                     2: {frozenset({1, 3, 4})}}
@@ -530,3 +532,81 @@ def test_a_stop_between_grid_steps_interrupts_the_search():
     with pytest.raises(lgbm.Interrupted, match="until"):
         lgbm.search_and_fit(X, y, np.ones(200), np.repeat(np.arange(20), 10), np.ones(200, bool), s, 1, ["a", "b"],
                             [], stop=lambda: "until reached")
+
+
+# --- 15a decisions (owner 2026-12-05, Q-dryrun15 (16)) --------------------------------------------------------------
+
+def _late_signal(seed=5) -> dtm.DayTypeData:
+    """The input tells trend days only from the 13th snapshot on; before that it is noise."""
+    rng = np.random.default_rng(seed)
+    n_s, per = 90, 24
+    y = (np.arange(n_s) % 3 == 0).astype(float)
+    month = np.repeat(np.arange(1, 7), n_s // 6)
+    X = rng.normal(size=(n_s * per, 2))
+    slot = np.tile(np.arange(per), n_s)
+    X[:, 0] += np.where(slot >= 12, 3.0 * np.repeat(y, per), 0.0)
+    return dtm.DayTypeData([date(2025, 10, 1) + timedelta(days=i) for i in range(n_s)], month, y, ["a", "b"], X,
+                           np.repeat(np.arange(n_s), per), np.tile(np.arange(per), n_s).astype(np.int64),
+                           30.0 + 15 * slot)
+
+
+def test_p_trend_is_gated_per_snapshot_time():
+    bank = dtm.Bank(_late_signal(), MS)
+    T = (1, 2, 3, 4, 5)
+    gate = bank.gate(T)
+    late = [m for m in gate if m >= 30 + 15 * 12]
+    assert all(gate[m] for m in late)                       # the informative times are open
+    assert sum(gate[m] for m in gate if m < 30 + 15 * 12) < 6     # most noise times closed
+    k = bank.keep(T)
+    assert k["keep"] and k["gated_logloss"] < k["base_logloss"] and len(k["open_times"]) >= len(late)
+    rows = np.flatnonzero(bank.data.rows_of_months({6}))
+    s = frozenset(T)
+    p = bank.gated(s, rows, gate)
+    closed = np.array([not gate[int(m)] for m in bank.data.row_min[rows]])
+    assert np.allclose(p[closed], bank.base(s)) and not np.allclose(p[~closed], bank.base(s))
+    shut = {m: False for m in gate}                          # no open time: the training share everywhere
+    assert np.allclose(bank.gated(s, rows, shut), bank.base(s))
+
+
+def test_no_open_time_drops_p_trend():
+    noise = dtm.Bank(_dt_data(False), MS)
+    k = noise.keep((1, 2, 3, 4, 5))
+    assert k["keep"] == bool(k["open_times"])
+    assert MS["daytype_model"]["l2_c_grid"][0] == 0.01      # the grid extended below 0.1 (Q-dryrun15 (16))
+
+
+def test_the_tempest_vol_group_pattern():
+    from nqbot.checks import step15_dayid as s15d
+
+    hits = ["qqq_svx6m", "ndxp_svx6m", "vix_svx3m", "spx_rr25_30", "spy_tilt_21", "vix_ref_chg", "rv_nq", "rv_iv_ratio",
+            "tempest_draft"]
+    misses = ["em_pts", "atr", "qqq_regime_net", "ndxp_king_dominance", "svx6m", "qqq_svx6m_x", "mx_net_sign_sp"]
+    assert all(s15d.TEMPEST_VOL.match(c) for c in hits) and not any(s15d.TEMPEST_VOL.match(c) for c in misses)
+
+
+def test_the_day_identifier_check(env):
+    from nqbot.checks import step15_dayid as s15d
+
+    make_build(env, extra_days=())
+    plan = s15.lower_plan(env, key=KEY, lkey=LKEY)
+    with pytest.raises(s15.Step15Refused, match="flip test has not run"):
+        s15d.dayid_plan(env)
+    d = s15.Data(env, plan, 2)
+    atomic_write_json(s15.flip_file(env), {"passed": True, "digest": plan["digest"]})
+    with pytest.raises(s15.Step15Refused, match="main fits"):
+        s15d.dayid_plan(env)
+    for n in s15d.FITS:
+        d.fit(n, "full")
+    dp = s15d.dayid_plan(env)
+    assert len(dp["chunks"]) == 2 * 6 + 1 and all(c.endswith("@" + plan["digest"]) for c in dp["chunks"])
+    assert s15d.excluded(d.rows, "no_tempest_vol", "full") == {"qqq_svx6m"}
+    dc = s15d.excluded(d.rows, "no_day_constant", "full")
+    assert {"day_const", "qqq_svx6m"} <= dc and "f_signal" not in dc
+    for a in s15d.ARMS:
+        for n in s15d.FITS:
+            doc = s15d.fit_arm(d, dp, a, n)
+            assert not set(doc["names"]) & set(doc["excluded"]) and doc["excluded"] == sorted(
+                s15d.excluded(d.rows, a, "full"))
+    text = s15d.report(d, dp).read_text(encoding="utf-8")
+    assert "| 6 | x6 |" in text and "| 7 |" not in text and "95% day-block interval" in text
+    assert s15d.fit_arm(d, dp, "no_tempest_vol", "cf1")["excluded"] == ["qqq_svx6m"]    # cached, not refitted

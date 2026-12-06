@@ -93,7 +93,7 @@ def test_step6_approved_values_set():
     assert s["tuning_start"]["min_target_prob"] in g["min_target_prob"]
     assert len(s["be_trigger"]) <= 4 and len(s["style_set_grid"]) <= 6
     assert s["recency_halflife_months"]["start"] in s["recency_halflife_months"]["grid"]
-    assert len(s["ablation_groups"]) == 13   # + review_14c (owner 2026-12-04, SPEC §13 Q-step14c)
+    assert len(s["ablation_groups"]) == 15   # + review_14c (2026-12-04), tempest_vol, day_constant (2026-12-05, Q-dryrun15 (16))
     assert f["recent_move_min"] == 60 and f["roll_recent_min"] == 15   # step 14c owner rules (F11.9, F11.12)
     for grids in (f["tune_grids_13"]["detectors"], f["tune_grids_19"]["detectors_a"], f["tune_grids_19"]["detectors_b"]):
         for key, values in grids.items():

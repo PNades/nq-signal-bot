@@ -1587,9 +1587,11 @@ Both passes start from the same start-value rebuild (every detector is computed 
 | 11 | **AMT previous-session profile (owner 2026-10-24)** | the F3.2b levels (`prev_poc`, `prev_vah`, `prev_val`) with their events and pairs, and the F3.12 context features (`poc_migration_em` included); `sp_sessions_stacked` (F3.5) |
 | 12 | **Multi-expiration context (owner 2026-10-24)** | the F2.23 features |
 | 13 | **Step-14c review features (owner 2026-12-04, SPEC §13 Q-step14c)** | F11.9 recent direction, F11.10 retracement, F11.11 range position; cutting it shows whether the review round's additions earned their place |
+| 14 | **Tempest vol context (owner 2026-12-05, SPEC §13 Q-dryrun15 (16))** | the F2.21 daily vol context: the Tempest fields of QQQ, SPY, NDXP, SPX and VIX (`svx1d`, `svx9`, `svx30`, `svx3m`, `svx6m`, `atm_iv_30`, `term_slope`, `rr25_30`, `bf25_30`, `skew_s30`, `tilt_21`), `vix_ref_chg`, `rv_nq`, `rv_iv_ratio`, `tempest_draft` (in every model that has them). Reason: step 15a ranked these day-constant inputs high (`ndxp_svx6m` 9th by SHAP); with ~125 sessions they can act as a day identifier, and no group held them, so step 19 could not fill their held-out-gain column |
+| 15 | **Day-constant inputs (owner 2026-12-05, SPEC §13 Q-dryrun15 (16))** | the inputs that keep one value all session in every session of months 1–6 (the step-15 structure report's day-constant list of the build) and belong to no other group: e.g. the calendar flags, `atr`, `em_pts`, `or_range_pts_1000` / `_1030`, `or_minutes_after_open_established`, `or_fib_redrawn_1030`, `skylit_missing`; the same reason |
 
 - **Why a 7th group:** these concepts are new, untested and many (≈ 40 columns). Folding them into "confluence features" would make that cut mean two different things. Rug, pika, rolling and regime stay in the base system (§7.1 lists them as structure-model inputs).
-- **Size:** 13 groups (SPEC §7 rule 5 updated 2026-10-05; groups 8 and 9 added by the owner 2026-10-16, group 10 on 2026-10-23, groups 11 and 12 on 2026-10-24, group 13 on 2026-12-04, each about +1–2 nights per round).
+- **Size:** 15 groups (SPEC §7 rule 5 updated 2026-10-05; groups 8 and 9 added by the owner 2026-10-16, group 10 on 2026-10-23, groups 11 and 12 on 2026-10-24, group 13 on 2026-12-04, groups 14 and 15 on 2026-12-05, each about +1–2 nights per round).
 - **Cost:**
   - Each arm runs the full per-fold pipeline for folds 7–9 with cached grid points: ≈ 1–2 nights.
   - Round 1 = 7 arms ≈ 7–14 nights. Each cut adds a round over the remaining groups.

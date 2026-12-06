@@ -186,11 +186,21 @@ def chunk_dt(d: Data) -> Path:
         bins = "; ".join(f"{b['mean_p']:.2f} → {b['rate']:.2f} ({b['n']})" for b in r["bins"])
         lines.append(f"| {h:02d}:{m:02d} | {r['sessions']} | {r['logloss']:.4f} | {r['base_logloss']:.4f} | "
                      f"{r['ece']:.3f} | {bins} |")
-    lines += ["", "## P(trend) as a structure-model input, per fit (Q-dryrun15 (9): judged on each fit's training "
-              "months only)", "", "| fit | training months | sessions | out-of-fold log loss | base | P(trend) |",
-              "|---|---|---|---|---|---|"]
+    lines += ["", "## P(trend) as a structure-model input, per fit (Q-dryrun15 (9), (16): judged on each fit's "
+              "training months only)", "",
+              "Per-time gating: at each snapshot time the model is used only where it beat the base rate at that time "
+              "out of fold on the fit's training months; elsewhere P(trend) is the training trend share. Kept = at "
+              "least one open time (the gated log loss below the base rate's).", "",
+              "| fit | training months | sessions | ungated log loss | gated | base | open times | P(trend) |",
+              "|---|---|---|---|---|---|---|---|"]
     for n, k in keep.items():
-        nums = f"{k['logloss']:.4f} | {k['base_logloss']:.4f}" if dev_only(n) else "not shown | (§7 rule 2b)"
+        if dev_only(n):
+            opened = ", ".join(f"{divmod(dtm.RTH_OPEN_MIN + t, 60)[0]:02d}:{divmod(dtm.RTH_OPEN_MIN + t, 60)[1]:02d}"
+                               for t in k["open_times"]) or "none"
+            nums = (f"{k['logloss']:.4f} | {k['gated_logloss']:.4f} | {k['base_logloss']:.4f} | "
+                    f"{len(k['open_times'])} of {k['times']}: {opened}")
+        else:
+            nums = "not shown | | (§7 rule 2b) |"
         lines.append(f"| {n} | {', '.join(map(str, st.FITS[n][0]))} | {k['sessions']} | {nums} | "
                      f"{'kept' if k['keep'] else 'dropped'} |")
     lines += ["", "## C chosen per day-type training set (development months only)", "",
@@ -199,8 +209,8 @@ def chunk_dt(d: Data) -> Path:
         if set(months) <= set(DEV):
             cv = "fallback (search could not run)" if sr["cv"] is None else ", ".join(f"{x:.4f}" for x in sr["cv"])
             lines.append(f"| {', '.join(map(str, sorted(months)))} | {sr['c']:g} | {cv} |")
-    lines += ["", "If the by-time rows show miscalibration, Claude Code proposes a time interaction for the owner's OK "
-              "(Q-dryrun15 (9)); nothing changes by itself."]
+    lines += ["", "The by-time table above is the ungated model; the gates per fit are in the table before it "
+              "(Q-dryrun15 (16) replaced (9)'s time-interaction step)."]
     path = out / "daytype.md"
     atomic_write_text(path, "\n".join(lines) + "\n")
     return path

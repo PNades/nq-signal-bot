@@ -1377,8 +1377,9 @@ def _run_step13(args: argparse.Namespace, settings, paths, log) -> int:
 
 
 def _add_step15(sub: argparse._SubParsersAction) -> None:
-    """`nqbot step15 <inputs|lower-plan|lower-report>` (owner 2026-12-05, SPEC §12 step 15, §13 Q-dryrun15): the
-    step-15 loader's check and the lower-model job's plan (build 721ee9eaa8b2 / labels 8df1c0ade0a6, months 1-9)."""
+    """`nqbot step15 <inputs|lower-plan|lower-report|dayid-plan|dayid-report>` (owner 2026-12-05, SPEC §12 step 15,
+    §13 Q-dryrun15): the step-15 loader's check, the lower-model job's plan (build 721ee9eaa8b2 / labels 8df1c0ade0a6,
+    months 1-9) and the day-identifier check."""
     s15 = sub.add_parser("step15", help="step 15: lower models (then: nqbot run step15_lower --until HH:MM)"
                          ).add_subparsers(dest="check", required=True)
     s15.add_parser("inputs", help="check the step-15 inputs by their plan files and print what they hold (read-only)")
@@ -1386,6 +1387,9 @@ def _add_step15(sub: argparse._SubParsersAction) -> None:
                                           "flip test, the main fits, the report)")
     p.add_argument("--only", default=None, help="comma-separated chunks only, e.g. fit:x7 (the timing run)")
     s15.add_parser("lower-report", help="write the structure report from the cached fits (the job's last chunk)")
+    s15.add_parser("dayid-plan", help="the day-identifier check's chunks (after step15_lower; then: nqbot run "
+                                      "step15_dayid --until HH:MM)")
+    s15.add_parser("dayid-report", help="write the day-identifier report from the cached fits")
 
 
 def _run_step15(args: argparse.Namespace, settings, paths, log) -> int:
@@ -1411,6 +1415,18 @@ def _run_step15(args: argparse.Namespace, settings, paths, log) -> int:
                   f"{done}/{total} done; run: uv run nqbot run {s15.JOB} --until HH:MM")
         elif args.check == "lower-report":
             print(s15.chunk_report(s15.Data(env, s15.load_plan(env), s15.threads(settings))))
+        elif args.check == "dayid-plan":
+            from nqbot.checks import step15_dayid as s15d
+
+            plan = s15d.dayid_plan(env)
+            done, total = record_plan(paths, s15d.JOB, plan["chunks"])
+            print(f"{s15d.JOB}: {len(plan['chunks'])} chunks ({done}/{total} done); run: uv run nqbot run {s15d.JOB} "
+                  "--until HH:MM")
+        elif args.check == "dayid-report":
+            from nqbot.checks import step15_dayid as s15d
+
+            plan = s15d.load_plan(env)
+            print(s15d.report(s15.Data(env, s15.load_plan(env), s15.threads(settings)), plan))
         return 0
     except (s15.Step15Refused, inp_mod.InputRefused, s15.dtm.DayTypeRefused) as e:
         print(f"refused: {e}")

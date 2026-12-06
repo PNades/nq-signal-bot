@@ -4,7 +4,7 @@
 # on goes here; tests/test_step15_keys.py checks the build key stays 721ee9eaa8b2 and the labels key 8df1c0ade0a6.
 
 daytype_model:                 # §7.1 day-type row: a regularised (L2) logistic regression on standardised inputs
-  l2_c_grid: [0.1, 0.3, 1, 3, 10]   # owner 2026-12-05: searched inside each training set by day-blocked
+  l2_c_grid: [0.01, 0.03, 0.1, 0.3, 1, 3, 10]   # owner 2026-12-05 (extended after 15a: C sat at 0.1 in 11 of 13 sets): searched inside each training set by day-blocked
                                     # cross-validated log loss, each session counted once (as the structure model's grid)
   l2_c_fallback: 1.0           # owner 2026-12-05: used only when the search can't run (too few sessions, one class)
   cv_folds: 3                  # day-blocked folds of the search (as lgbm_grid.cv_folds)

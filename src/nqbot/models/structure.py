@@ -35,7 +35,7 @@ from nqbot.models import daytype_model as dtm
 from nqbot.models import lgbm
 from nqbot.tuning import structure_inputs as si
 
-MODEL_VERSION = 2   # 2: each fit's own columns and category codes (review finding 3); the code digest refits anyway
+MODEL_VERSION = 3   # 3: P(trend) gated per snapshot time (Q-dryrun15 (16)); 2: each fit's own columns and codes
 # the source the fits depend on (review finding 2): any change gives a new digest, so cached fits and chunks are redone
 CODE_FILES = ("models/daytype_model.py", "models/fliptest.py", "models/inputs.py", "models/lgbm.py",
               "models/model_settings.py", "models/structure.py", "tuning/structure_inputs.py", "tuning/stats.py")
@@ -134,14 +134,18 @@ def load_rows(inp, months, log=None) -> Rows:
                 ok, evs["post_cross_retest"].fill_null(False).to_numpy(), X, num, cat_vals, days)
 
 
-def fit_columns(rows: Rows, train: np.ndarray, variant: str) -> tuple[list[str], dict[str, list]]:
-    """(the fit's input columns, {categorical column: its codes' values}) from its training rows only."""
+def fit_columns(rows: Rows, train: np.ndarray, variant: str, exclude: frozenset = frozenset()
+                ) -> tuple[list[str], dict[str, list]]:
+    """(the fit's input columns, {categorical column: its codes' values}) from its training rows only; `exclude`:
+    columns left out (the step-15 day-identifier check, Q-dryrun15 (16))."""
     cols, maps = [], {}
     for j, c in enumerate(rows.num_names):
+        if c in exclude:
+            continue
         if (variant == "full" or not is_cross_feature(c)) and not np.isnan(rows.X[train, j]).all():
             cols.append(c)
     for c, v in rows.cat_vals.items():
-        if variant != "full" and is_cross_feature(c):
+        if c in exclude or (variant != "full" and is_cross_feature(c)):
             continue
         vals = sorted({x for x in v[train].tolist() if x is not None})
         if vals:
@@ -175,13 +179,15 @@ def snapshot_rows(rows: Rows, dt: dtm.DayTypeData) -> np.ndarray:
 
 def p_trend_for(rows: Rows, snap: np.ndarray, bank: dtm.Bank, train_months, test_month: int,
                 mask: np.ndarray) -> np.ndarray:
-    """P(trend) for the rows in `mask` by the out-of-fold rule (test rows: the model on the training months)."""
+    """P(trend) for the rows in `mask` by the out-of-fold rule (test rows: the model on the training months), gated per
+    snapshot time by the fit's own training months (Q-dryrun15 (16))."""
     out = np.full(len(rows.y), np.nan)
+    gate = bank.gate(train_months)
     for m in sorted(set(rows.month[mask].tolist())):
         s = frozenset(train_months) if m == test_month else dtm.train_set_for(m, train_months)
         sel = np.flatnonzero(mask & (rows.month == m) & (snap >= 0))
         if len(sel):
-            out[sel] = bank.predict(s, snap[sel])
+            out[sel] = bank.gated(s, snap[sel], gate)
     return out
 
 
@@ -218,7 +224,8 @@ def cached(fits_dir: Path, name: str, variant: str, digest: str, key: str, lkey:
 
 
 def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: str, settings: dict[str, Any],
-            threads: int, fits_dir: Path, digest: str, key: str, lkey: str, log=print, stop=None) -> dict[str, Any]:
+            threads: int, fits_dir: Path, digest: str, key: str, lkey: str, log=print, stop=None,
+            exclude: frozenset = frozenset()) -> dict[str, Any]:
     """Fit one structure model and write its predictions for every event of its test month."""
     import time
 
@@ -233,7 +240,7 @@ def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: st
     lo, hi = int(rows.session_pos[rows.month == test_month].min()), int(rows.session_pos[rows.month == test_month].max())
     train = keep_rows & rows.ok & np.isin(rows.month, train_months) & lgbm.purge_mask(rows.session_pos, lo, hi)
     dt_keep = bank.keep(train_months)
-    names, cat_maps = fit_columns(rows, train, variant)
+    names, cat_maps = fit_columns(rows, train, variant, exclude)
     X = matrix(rows, names, cat_maps, np.ones(len(rows.y), bool))
     cat_idx = [i for i, c in enumerate(names) if c in cat_maps]
     if dt_keep["keep"]:
@@ -253,7 +260,7 @@ def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: st
     j, m = fit_paths(fits_dir, name, variant)
     fits_dir.mkdir(parents=True, exist_ok=True)
     atomic_write_text(m, booster.model_to_string())
-    doc = {"name": name, "variant": variant, "build_key": key, "labels_key": lkey, "digest": digest,
+    doc = {"name": name, "variant": variant, "excluded": sorted(exclude), "build_key": key, "labels_key": lkey, "digest": digest,
            "train_months": list(train_months), "test_month": test_month, "daytype": dt_keep, "names": names,
            "cat_maps": cat_maps, **info, "importance": imp,
            "pred": {str(e): float(x) for e, x in zip(rows.event_ids[test], p)}, "sec": round(time.monotonic() - t0, 1)}

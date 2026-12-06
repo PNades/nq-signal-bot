@@ -14,6 +14,7 @@ from nqbot.checks.step13_buildcheck import BuildCheckJob
 from nqbot.checks.step13_rescore import RescoreJob
 from nqbot.checks.step13c import TuneJob
 from nqbot.checks.step15 import LowerJob as Step15LowerJob
+from nqbot.checks.step15_dayid import DayIdJob as Step15DayIdJob
 from nqbot.checks.step8b_gate import GateJob
 from nqbot.clients.databento_pull import DatabentoPullJob
 from nqbot.clients.skylit_backfill import SkylitBackfillJob
@@ -50,6 +51,8 @@ JOBS: dict[str, Callable[[], Job]] = {
     "step13_buildcheck": BuildCheckJob,  # after 13c (owner 2026-11-22): plan: nqbot step13 buildcheck-plan
     # step 15 part 1 (owner 2026-12-05, Q-dryrun15): day-type and structure models, the flip test (plan: step15 lower-plan)
     "step15_lower": Step15LowerJob,
+    # step 15 (owner 2026-12-05, Q-dryrun15 (16)): the day-identifier check, report only (plan: step15 dayid-plan)
+    "step15_dayid": Step15DayIdJob,
 }
 
 
