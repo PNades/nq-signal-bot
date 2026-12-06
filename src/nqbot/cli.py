@@ -1393,6 +1393,10 @@ def _add_step15(sub: argparse._SubParsersAction) -> None:
     s15.add_parser("morning-plan", help="the morning-inputs comparison for the day-type model (report only; then: "
                                         "nqbot run step15_dtmorning --until HH:MM)")
     s15.add_parser("morning-report", help="write the morning-inputs report now (day-type fits only, a few seconds)")
+    p = s15.add_parser("pairs-plan", help="part 2: the pair scorer's chunks (after step15_lower; then: nqbot run "
+                                          "step15_pairs --until HH:MM)")
+    p.add_argument("--fold", type=int, default=None, help="plan one walk-forward fold only (7: the timing run)")
+    s15.add_parser("pairs-report", help="write the pair-scorer report from the cached fits")
 
 
 def _run_step15(args: argparse.Namespace, settings, paths, log) -> int:
@@ -1440,10 +1444,30 @@ def _run_step15(args: argparse.Namespace, settings, paths, log) -> int:
             from nqbot.checks import step15_dtmorning as s15m
 
             print(s15m.report(env))
+        elif args.check == "pairs-plan":
+            from nqbot.checks import step15_pairs as s15p
+
+            plan = s15p.pairs_plan(env, args.fold)
+            done, total = record_plan(paths, s15p.JOB, plan["chunks"])
+            print(f"{s15p.JOB}: build {plan['build_key']}, labels {plan['labels_key']}, part-1 digest "
+                  f"{plan['part1_digest']} ({plan['variant']}), folds {plan['folds']}, scorers {plan['scorers']}: "
+                  f"{total} chunks ({done} done); run: uv run nqbot run {s15p.JOB} --until HH:MM")
+        elif args.check == "pairs-report":
+            from nqbot.checks import step15_pairs as s15p
+
+            print(s15p.chunk_report(s15p.Data(env, s15p.load_plan(env), s15p.threads(settings))))
         return 0
     except (s15.Step15Refused, inp_mod.InputRefused, s15.dtm.DayTypeRefused) as e:
         print(f"refused: {e}")
         return 2
+    except Exception as e:  # noqa: BLE001 - the pair job's refusals print like the others; anything else re-raises
+        from nqbot.checks import step15_pairs as s15p
+        from nqbot.models import pair_data as pdm
+
+        if isinstance(e, (s15p.PairsRefused, pdm.PairDataRefused)):
+            print(f"refused: {e}")
+            return 2
+        raise
 
 
 def _run_features(args: argparse.Namespace, settings, paths, log) -> int:

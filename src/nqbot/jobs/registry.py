@@ -16,6 +16,7 @@ from nqbot.checks.step13c import TuneJob
 from nqbot.checks.step15 import LowerJob as Step15LowerJob
 from nqbot.checks.step15_dayid import DayIdJob as Step15DayIdJob
 from nqbot.checks.step15_dtmorning import MorningJob as Step15MorningJob
+from nqbot.checks.step15_pairs import PairsJob as Step15PairsJob
 from nqbot.checks.step8b_gate import GateJob
 from nqbot.clients.databento_pull import DatabentoPullJob
 from nqbot.clients.skylit_backfill import SkylitBackfillJob
@@ -56,6 +57,8 @@ JOBS: dict[str, Callable[[], Job]] = {
     "step15_dayid": Step15DayIdJob,
     # step 15 (owner 2026-12-05, Q-dryrun15 (18)): morning inputs for the day-type model, report only
     "step15_dtmorning": Step15MorningJob,  # plan: step15 morning-plan
+    # step 15 part 2 (owner 2026-12-06, Q-dryrun15 (20)): the pair scorer, folds 7-9 (plan: step15 pairs-plan [--fold 7])
+    "step15_pairs": Step15PairsJob,
 }
 
 

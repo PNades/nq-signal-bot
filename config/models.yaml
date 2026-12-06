@@ -16,3 +16,36 @@ structure_model:               # the structure model's inputs (step 15)
 
 structure_report:              # report display only (never changes a fit)
   top_features: 40             # rows of the structure report's importance table (owner 2026-12-05, review finding 6)
+
+# --- step 15 part 2: the pair scorer (owner 2026-12-06, SPEC §13 Q-dryrun15 (20); read only by models/pair_*.py and
+# checks/step15_pairs.py, which validate these sections themselves) ---
+pair_scorer:
+  calib_isotonic_min_weight: 1000            # §7 rule 3: isotonic when the calibration rows' weights sum to >= ~1,000,
+                                             # otherwise sigmoid (Platt)
+  rare_category_columns: [es_member_types]   # as structure_model (Q-dryrun15 (17)): rarer values (or unseen) read as
+  rare_category_min_events: 100              # one value "other", counted in distinct events of each fit's training rows
+
+pair_baseline:                 # §7.1 the logistic baseline (report only): training median + a missing flag per column
+  l2_c: 1.0                    # fixed, no search (§7.1 "no large hyperparameter searches"); sklearn's convention:
+                               # 0.5 |W|^2 + C x sum of weighted losses
+  max_iter: 500                # L-BFGS iterations
+
+pair_generic:                  # the generic-features-only arm, pair-scorer version (owner 2026-12-05, Q-dryrun15 (14) (f));
+                               # the pair columns stop/target distance (pts, ATR, EM), net RR and entry style are added
+  columns: [direction, minutes_since_open, minutes_to_close, minutes_to_horizon_end, opex_week, days_to_monthly_expiry,
+            quarter_end_day, days_to_quarter_end, cpi_day, fomc_day, nfp_day, ppi_day, retail_sales_day, half_day,
+            in_session_release_today, atr, em_pts, rv_nq, rv_iv_ratio, running_sigma, tempest_draft, vix_ref_chg,
+            qqq_svx1d, qqq_svx9, qqq_svx30, qqq_svx3m, qqq_svx6m, qqq_atm_iv_30, qqq_term_slope, qqq_rr25_30,
+            qqq_bf25_30, qqq_skew_s30, qqq_tilt_21, spy_svx1d, spy_svx9, spy_svx30, spy_svx3m, spy_svx6m,
+            spy_atm_iv_30, spy_term_slope, spy_rr25_30, spy_bf25_30, spy_skew_s30, spy_tilt_21, ndxp_svx1d, ndxp_svx9,
+            ndxp_svx30, ndxp_svx3m, ndxp_svx6m, ndxp_atm_iv_30, ndxp_term_slope, ndxp_rr25_30, ndxp_bf25_30,
+            ndxp_skew_s30, ndxp_tilt_21, spx_svx1d, spx_svx9, spx_svx30, spx_svx3m, spx_svx6m, spx_atm_iv_30,
+            spx_term_slope, spx_rr25_30, spx_bf25_30, spx_skew_s30, spx_tilt_21, vix_svx1d, vix_svx9, vix_svx30,
+            vix_svx3m, vix_svx6m, vix_atm_iv_30, vix_term_slope, vix_rr25_30, vix_bf25_30, vix_skew_s30, vix_tilt_21,
+            p_trend, yesterday_day_type, with_day_direction, vwap_side_vs_trade, vwap0930_sigma,
+            vwap0930_dist_trade_atr, vwap0930_z_trade, vwap18_sigma, vwap18_dist_trade_atr, vwap18_z_trade,
+            ib_side_vs_trade, move_60_trade_atr, value_accept_trade_min, pullback_depth_atr, pullback_frac,
+            min_since_swing_extreme, day_range_pos_trade, dev_va_pos_trade, approach_move_1, approach_move_15,
+            approach_range_1, approach_range_15, approach_straightness_15, rvol_today, rs_nq_es_5, rs_nq_es_15,
+            rel_delta, delta_sign_agree, smt_div_high, smt_div_low, or_range_pts, or_range_pts_1000, or_range_pts_1030,
+            or_range_atr, or_range_em, or_range_vs_avg]
