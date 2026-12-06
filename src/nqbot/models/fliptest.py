@@ -42,8 +42,7 @@ MSC = "primary_minutes_since_cross"
 
 
 def population(rows: st.Rows) -> np.ndarray:
-    j = rows.names.index(MSC)
-    return rows.ok & (rows.retest | ~np.isnan(rows.X[:, j]))
+    return rows.ok & (rows.retest | ~np.isnan(rows.num(MSC)))
 
 
 def _train_mask(rows: st.Rows, train_months, test_month: int) -> np.ndarray:
@@ -77,8 +76,25 @@ def _metrics(p, y, w) -> dict[str, float]:
             "brier": float(np.sum(w * (p - y) ** 2) / np.sum(w)), "n": int(len(y))}
 
 
+def evaluate(rows: st.Rows, pm: np.ndarray, pr: np.ndarray, test_all: np.ndarray, reps: int) -> dict[str, Any]:
+    """The declared pass rule on held-out predictions `pm` (model) and `pr` (rule) of the rows in `test_all`."""
+    w = rows.weights(test_all)
+    y = rows.y
+    ll_m, ll_r = lgbm.row_logloss(pm, y), lgbm.row_logloss(pr, y)
+    days = np.unique(rows.session_pos[test_all])
+    num_m = np.array([np.sum((w * ll_m)[test_all & (rows.session_pos == d)]) for d in days])
+    num_r = np.array([np.sum((w * ll_r)[test_all & (rows.session_pos == d)]) for d in days])
+    den = np.array([np.sum(w[test_all & (rows.session_pos == d)]) for d in days])
+    diff, lo, hi = stats.ratio_diff_ci(num_m, den, num_r, den, reps)
+    after = test_all & ~rows.retest
+    wa = rows.weights(after)
+    after_m, after_r = lgbm.logloss(pm[after], y[after], wa[after]), lgbm.logloss(pr[after], y[after], wa[after])
+    return {"passed": bool(diff < 0 and hi < 0 and after_m <= after_r), "diff": diff, "ci": [lo, hi],
+            "replicates": reps, "days": int(len(days)), "after_flip": {"model": after_m, "rule": after_r}}
+
+
 def run(rows: st.Rows, fit_docs: dict[str, dict], boosters: dict[str, Any], snap, bank, settings: dict[str, Any],
-        threads: int, log=print) -> dict[str, Any]:
+        threads: int, log=print, stop=None) -> dict[str, Any]:
     pop = population(rows)
     pm = np.full(len(rows.y), np.nan)
     pr = np.full(len(rows.y), np.nan)
@@ -113,46 +129,35 @@ def run(rows: st.Rows, fit_docs: dict[str, dict], boosters: dict[str, Any], snap
                            "retests": int((test & rows.retest).sum()), "after_flip": int((test & ~rows.retest).sum())})
     w = rows.weights(test_all)
     y = rows.y
-    ll_m, ll_r = lgbm.row_logloss(pm, y), lgbm.row_logloss(pr, y)
-    days = np.unique(rows.session_pos[test_all])
-    num_m = np.array([np.sum((w * ll_m)[test_all & (rows.session_pos == d)]) for d in days])
-    num_r = np.array([np.sum((w * ll_r)[test_all & (rows.session_pos == d)]) for d in days])
-    den = np.array([np.sum(w[test_all & (rows.session_pos == d)]) for d in days])
-    reps = int(settings["tune_13"]["bootstrap_replicates"])
-    diff, lo, hi = stats.ratio_diff_ci(num_m, den, num_r, den, reps)
+    ev = evaluate(rows, pm, pr, test_all, int(settings["tune_13"]["bootstrap_replicates"]))
     after = test_all & ~rows.retest
-    wa = rows.weights(after)
-    after_m, after_r = lgbm.logloss(pm[after], y[after], wa[after]), lgbm.logloss(pr[after], y[after], wa[after])
-    passed = bool(diff < 0 and hi < 0 and after_m <= after_r)
     sub = {"all": test_all, "before a flip (retests)": test_all & rows.retest, "after a flip": after}
     table = {}
     for k, m in sub.items():
         wk = rows.weights(m)
         table[k] = {"model": _metrics(pm[m], y[m], wk[m]), "rule": _metrics(pr[m], y[m], wk[m])}
-    measures = _measure_table(rows, pop, fit_docs, settings, threads, pm, pr, test_all, w, log)
-    return {"passed": passed, "diff": diff, "ci": [lo, hi], "replicates": reps, "days": int(len(days)),
-            "model_logloss": table["all"]["model"]["logloss"], "rule_logloss": table["all"]["rule"]["logloss"],
-            "after_flip": {"model": after_m, "rule": after_r}, "table": table, "folds": folds_info,
+    measures = _measure_table(rows, pop, fit_docs, settings, threads, pm, pr, test_all, w, log, stop)
+    return {**ev, "model_logloss": table["all"]["model"]["logloss"], "rule_logloss": table["all"]["rule"]["logloss"],
+            "table": table, "folds": folds_info,
             "shap_share": {k: float(np.mean(v)) for k, v in shap_share.items()}, "measures": measures}
 
 
-def _measure_table(rows, pop, fit_docs, settings, threads, pm, pr, test_all, w, log) -> list[dict[str, Any]]:
+def _measure_table(rows, pop, fit_docs, settings, threads, pm, pr, test_all, w, log, stop) -> list[dict[str, Any]]:
     y = rows.y
     out = [{"inputs": "5-minute rule", **_metrics(pr[test_all], y[test_all], w[test_all])},
            {"inputs": "full model", **_metrics(pm[test_all], y[test_all], w[test_all])}]
     keys = list(MEASURES)
     for r in (1, 2, 3):
         for combo in itertools.combinations(keys, r):
-            cols = [c for k in combo for c in MEASURES[k] if c in rows.names]
-            ix = [rows.names.index(c) for c in cols]
+            cols = [c for k in combo for c in MEASURES[k] if c in rows.num_names]
+            X = st.matrix(rows, cols, {}, np.ones(len(y), bool))
             p = np.full(len(y), np.nan)
             for name, h in FOLDS:
                 doc = fit_docs[name]
                 test = pop & (rows.month == h)
                 train = pop & _train_mask(rows, doc["train_months"], h)
-                X = rows.X[:, ix]
                 booster, _ = lgbm.search_and_fit(X, y, rows.weights(train), rows.session_pos, train, settings, threads,
-                                                 cols, [])
+                                                 cols, [], stop=stop)
                 p[test] = booster.predict(X[test])
             out.append({"inputs": " + ".join(combo), **_metrics(p[test_all], y[test_all], w[test_all])})
             log(f"flip test: measure {' + '.join(combo)} done")

@@ -12,6 +12,9 @@ chunks, in order:
 - `report`: the structure report (months 1-6 only: held-out log loss, importance and SHAP of the fold-7 model, the
   day-constant list with importance) and the stored out-of-fold P(held) of months 1-9 for the pair scorer.
 `lower-plan --only fit:x7` plans one fit alone (the timing run; the fit is cached and reused by `main:x7`).
+Every chunk id ends in `@<digest>`, the settings digest (model settings + the model code, `structure.settings_digest`):
+a re-plan after any change gives new ids, so the runner redoes every chunk, and the flip-test result is read only under
+its own digest (review findings 1, 2, owner 2026-12-05).
 Fits, predictions and the flip result: `<data_dir>/jobs/step15_lower/`; reports: `<reports_dir>/step15/`.
 Months 7-9 are predicted and stored, never reported here (§7 rule 2b: only gate metrics, at step 16).
 """
@@ -19,7 +22,6 @@ Months 7-9 are predicted and stored, never reported here (§7 rule 2b: only gate
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -41,7 +43,6 @@ DEV = (1, 2, 3, 4, 5, 6)
 FLIP_FITS = ("cf4", "x5", "x6")
 MAIN_FITS = ("cf1", "cf2", "cf3", "cf4", "x5", "x6", "x7", "x8", "x9")
 ALL_CHUNKS = ["dt", *(f"fit:{n}" for n in FLIP_FITS), "flip", *(f"main:{n}" for n in MAIN_FITS), "report"]
-TOP_FEATURES = 40   # rows of the importance table
 
 
 class Step15Refused(Exception):
@@ -74,23 +75,31 @@ def dev_only(fit: str) -> bool:
     return set(st.FITS[fit][0]) <= set(DEV)
 
 
-def threads() -> int:
-    return max(1, (os.cpu_count() or 1) - 2)
+def threads(settings: dict[str, Any]) -> int:
+    """LightGBM threads: `max_workers` (settings / config/local.yaml), by default all cores but 2 (§11)."""
+    from nqbot.jobs.runner import effective_max_workers
+
+    return effective_max_workers(settings.get("max_workers"), None)
+
+
+def chunk_id(base: str, digest: str) -> str:
+    return f"{base}@{digest}"
 
 
 def lower_plan(env: Env, only: list[str] | None = None, key: str = inp_mod.INPUT_BUILD,
                lkey: str = inp_mod.INPUT_LABELS) -> dict[str, Any]:
     """Check the inputs and write the plan (every chunk, or `only` these)."""
     inp = inp_mod.open_inputs(env.paths.data_dir, env.settings, key, lkey)
-    chunks = list(ALL_CHUNKS)
+    digest = st.settings_digest(env.settings, env.features, model_settings.load())
+    bases = list(ALL_CHUNKS)
     if only:
         allowed = set(ALL_CHUNKS) | {f"fit:{n}" for n in st.FITS}
         bad = [c for c in only if c not in allowed]
         if bad:
             raise Step15Refused(f"unknown chunks {bad}; known: {sorted(allowed)}")
-        chunks = list(only)
-    plan = {"build_key": inp.key, "labels_key": inp.lkey, "chunks": chunks, "inputs": inp.describe(),
-            "digest": st.settings_digest(env.settings, env.features, model_settings.load()), "written": datetime.now(ET).isoformat()}
+        bases = list(only)
+    plan = {"build_key": inp.key, "labels_key": inp.lkey, "chunks": [chunk_id(b, digest) for b in bases],
+            "inputs": inp.describe(), "digest": digest, "written": datetime.now(ET).isoformat()}
     atomic_write_json(plan_file(env), plan)
     return plan
 
@@ -102,15 +111,18 @@ def load_plan(env: Env) -> dict[str, Any]:
     plan = json.loads(p.read_text(encoding="utf-8"))
     digest = st.settings_digest(env.settings, env.features, model_settings.load())
     if plan["digest"] != digest:
-        raise Step15Refused(f"the model settings changed since the plan ({plan['digest']} -> {digest}): re-plan")
+        raise Step15Refused(f"the model settings or code changed since the plan ({plan['digest']} -> {digest}): "
+                            "re-plan (`nqbot step15 lower-plan`)")
     return plan
 
 
 class Data:
     """Everything a chunk reads, loaded once per run."""
 
-    def __init__(self, env: Env, plan: dict[str, Any]):
+    def __init__(self, env: Env, plan: dict[str, Any], threads: int):
         self.env = env
+        self.threads = threads
+        self.stop = None     # the running chunk's stop check (ctx.should_stop)
         self.inp = inp_mod.open_inputs(env.paths.data_dir, env.settings, plan["build_key"], plan["labels_key"])
         self.rows = st.load_rows(self.inp, inp_mod.STEP15_MONTHS, log=env.echo)
         self.dt = dtm.load(self.inp, inp_mod.STEP15_MONTHS, env.features)
@@ -123,8 +135,9 @@ class Data:
         if doc is not None:
             self.env.echo(f"{name} ({variant}): cached")
             return doc
-        return st.run_fit(self.rows, self.snap, self.bank, name, variant, self.env.settings, threads(),
-                          fits_dir(self.env), self.digest, self.inp.key, self.inp.lkey, log=self.env.echo)
+        return st.run_fit(self.rows, self.snap, self.bank, name, variant, self.env.settings, self.threads,
+                          fits_dir(self.env), self.digest, self.inp.key, self.inp.lkey, log=self.env.echo,
+                          stop=self.stop)
 
     def booster(self, name: str, variant: str):
         import lightgbm as lgb
@@ -132,16 +145,21 @@ class Data:
         return lgb.Booster(model_file=str(st.fit_paths(fits_dir(self.env), name, variant)[1]))
 
 
-def variant_now(env: Env) -> str:
+def variant_now(env: Env, digest: str) -> str:
+    """The variant the flip test decided, read only from a result made under `digest` (review finding 1)."""
     p = flip_file(env)
     if not p.exists():
         raise Step15Refused("the flip test has not run: its result decides the variant (Q-dryrun15 (8))")
-    return "full" if json.loads(p.read_text(encoding="utf-8"))["passed"] else "noretest"
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    if doc.get("digest") != digest:
+        raise Step15Refused(f"the flip-test result is of digest {doc.get('digest')}, the plan's is {digest}: the "
+                            "plan's `flip` chunk runs it again")
+    return "full" if doc["passed"] else "noretest"
 
 
-def retests_filtered(env: Env) -> bool:
+def retests_filtered(env: Env, digest: str) -> bool:
     """Steps 15-16: are the post-cross retests and cross features filtered out (a failed flip test)?"""
-    return variant_now(env) == "noretest"
+    return variant_now(env, digest) == "noretest"
 
 
 # --- chunks ------------------------------------------------------------------------------------------------------------
@@ -164,7 +182,7 @@ def chunk_dt(d: Data) -> Path:
              "| time | sessions | log loss | base | ECE (5 equal-count bins) | bins: mean P → trend share (n) |",
              "|---|---|---|---|---|---|"]
     for r in rep["by_time"]:
-        h, m = divmod(int(570 + r["minutes"]), 60)
+        h, m = divmod(int(dtm.RTH_OPEN_MIN + r["minutes"]), 60)
         bins = "; ".join(f"{b['mean_p']:.2f} → {b['rate']:.2f} ({b['n']})" for b in r["bins"])
         lines.append(f"| {h:02d}:{m:02d} | {r['sessions']} | {r['logloss']:.4f} | {r['base_logloss']:.4f} | "
                      f"{r['ece']:.3f} | {bins} |")
@@ -195,8 +213,9 @@ def chunk_flip(d: Data) -> Path:
         if doc is None:
             raise Step15Refused(f"the flip test needs fit {n} (full) first")
         docs[n], boosters[n] = doc, d.booster(n, "full")
-    res = ft.run(d.rows, docs, boosters, d.snap, d.bank, d.env.settings, threads(), log=d.env.echo)
-    res.update({"build_key": d.inp.key, "labels_key": d.inp.lkey, "written": datetime.now(ET).isoformat()})
+    res = ft.run(d.rows, docs, boosters, d.snap, d.bank, d.env.settings, d.threads, log=d.env.echo, stop=d.stop)
+    res.update({"build_key": d.inp.key, "labels_key": d.inp.lkey, "digest": d.digest,
+                "written": datetime.now(ET).isoformat()})
     atomic_write_json(flip_file(d.env), res)
     out = report_dir(d.env)
     out.mkdir(parents=True, exist_ok=True)
@@ -230,7 +249,8 @@ def chunk_flip(d: Data) -> Path:
 
 
 def chunk_report(d: Data) -> Path:
-    variant = variant_now(d.env)
+    variant = variant_now(d.env, d.digest)
+    top = int(model_settings.load()["structure_report"]["top_features"])
     rows = d.rows
     docs = {}
     for n in MAIN_FITS:
@@ -292,7 +312,7 @@ def chunk_report(d: Data) -> Path:
     lines += [f"## Importance: the fold-7 model ({st.EXPLAIN_FIT}, months 1-6) on months 1-6", "",
               f"TreeSHAP on {int(samp.sum())} sampled model events (≤ {st.SHAP_MAX_ROWS}, §11), held log-odds.", "",
               "| rank | input | mean \\|SHAP\\| share | gain share |", "|---|---|---|---|"]
-    for k, i in enumerate(order[:TOP_FEATURES]):
+    for k, i in enumerate(order[:top]):
         nm = doc["names"][i]
         lines.append(f"| {k + 1} | `{nm}` | {shap_share[i]:.2%} | {gain.get(nm, 0) / gsum:.2%} |")
     cols_in_fit = set(doc["names"])
@@ -336,9 +356,10 @@ class LowerJob:
     def chunks(self, ctx) -> list[str]:
         return load_plan(self._env(ctx))["chunks"]
 
-    def _d(self, env: Env, plan: dict) -> Data:
-        if self._data is None:
-            self._data = Data(env, plan)
+    def _d(self, env: Env, plan: dict, ctx) -> Data:
+        if self._data is None or self._data.digest != plan["digest"]:
+            self._data = Data(env, plan, ctx.max_workers)
+        self._data.stop = ctx.should_stop
         return self._data
 
     def run_chunk(self, chunk_id: str, ctx) -> dict | None:
@@ -347,8 +368,11 @@ class LowerJob:
         env = self._env(ctx)
         try:
             plan = load_plan(env)
-            d = self._d(env, plan)
-            kind, _, name = chunk_id.partition(":")
+            base, _, digest = chunk_id.partition("@")
+            if digest != plan["digest"]:
+                raise Step15Refused(f"chunk {chunk_id} is not of the plan's digest {plan['digest']}: re-plan")
+            d = self._d(env, plan, ctx)
+            kind, _, name = base.partition(":")
             if kind == "dt":
                 env.echo(f"{JOB}: {chunk_dt(d)}")
             elif kind == "fit":
@@ -356,12 +380,14 @@ class LowerJob:
             elif kind == "flip":
                 env.echo(f"{JOB}: {chunk_flip(d)}")
             elif kind == "main":
-                d.fit(name, variant_now(env))
+                d.fit(name, variant_now(env, plan["digest"]))
             elif kind == "report":
                 env.echo(f"{JOB}: {chunk_report(d)}")
             else:
                 raise Step15Refused(f"unknown chunk {chunk_id}")
             return None
-        except (Step15Refused, inp_mod.InputRefused) as e:
+        except lgbm.Interrupted as e:          # a stop between grid steps: the chunk is not done, it runs again
+            raise StopChunk(f"{chunk_id}: {e}") from None
+        except (Step15Refused, inp_mod.InputRefused, dtm.DayTypeRefused) as e:
             ctx.log.error("%s: %s: %s", JOB, chunk_id, e)
             raise StopChunk(f"{chunk_id}: {e}", status="failures") from None

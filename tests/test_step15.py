@@ -297,7 +297,7 @@ def test_the_structure_fits_follow_the_fold_schedule(env):
     inp = im.open_inputs(env.paths.data_dir, env.settings, KEY, LKEY)
     rows = st.load_rows(inp, im.STEP15_MONTHS)
     assert "touch_price" not in rows.names and "dt_vwap_crosses" not in rows.names     # no prices, no dt_* inputs
-    assert "cat_col" in rows.names and rows.names.index("cat_col") in rows.cat_idx
+    assert "cat_col" in rows.cat_vals and "cat_col" not in rows.num_names
     w = rows.weights(rows.ok)
     groups = {g: w[rows.group == g].sum() for g in set(rows.group)}
     assert all(v == pytest.approx(1.0) for v in groups.values())
@@ -355,14 +355,14 @@ def test_the_five_minute_rule_is_fitted_on_the_training_rows_only():
 
 def test_the_lower_job_end_to_end(env, monkeypatch):
     make_build(env)
-    monkeypatch.setattr(s15, "threads", lambda: 2)
     plan = s15.lower_plan(env, key=KEY, lkey=LKEY)
-    assert plan["chunks"] == s15.ALL_CHUNKS and plan["build_key"] == KEY
+    dg = plan["digest"]
+    assert plan["chunks"] == [f"{c}@{dg}" for c in s15.ALL_CHUNKS] and plan["build_key"] == KEY
     with pytest.raises(s15.Step15Refused, match="unknown chunks"):
         s15.lower_plan(env, ["fit:x10"], KEY, LKEY)
-    assert s15.lower_plan(env, ["fit:x7"], KEY, LKEY)["chunks"] == ["fit:x7"]
+    assert s15.lower_plan(env, ["fit:x7"], KEY, LKEY)["chunks"] == [f"fit:x7@{dg}"]
     plan = s15.lower_plan(env, key=KEY, lkey=LKEY)
-    d = s15.Data(env, plan)
+    d = s15.Data(env, plan, 2)
     dt_text = s15.chunk_dt(d).read_text(encoding="utf-8")
     assert dt_text.count("not shown | (§7 rule 2b)") == 2            # x8, x9 train on months 7-8: no numbers
     assert set(json.loads((s15.report_dir(env) / "daytype.json").read_text(encoding="utf-8"))["keep"]) == {
@@ -377,9 +377,11 @@ def test_the_lower_job_end_to_end(env, monkeypatch):
     assert res["passed"] == (res["ci"][1] < 0 and res["after_flip"]["model"] <= res["after_flip"]["rule"])
     assert len(res["measures"]) == 2 + 7
     atomic_write_json(s15.flip_file(env), {**res, "passed": False})       # the failure path: retests filtered out
-    assert s15.retests_filtered(env) and s15.variant_now(env) == "noretest"
+    assert s15.retests_filtered(env, dg) and s15.variant_now(env, dg) == "noretest"
+    with pytest.raises(s15.Step15Refused, match="flip-test result is of digest"):
+        s15.variant_now(env, "another")                                   # a result of another model version
     for n in s15.MAIN_FITS:
-        d.fit(n, s15.variant_now(env))
+        d.fit(n, s15.variant_now(env, dg))
     text = s15.chunk_report(d).read_text(encoding="utf-8")
     assert "variant **noretest**" in text and "scored, not shown" in text and "`day_const`" in text
     for line in text.splitlines():
@@ -387,3 +389,144 @@ def test_the_lower_job_end_to_end(env, monkeypatch):
             assert "| not shown | scored, not shown | (§7 rule 2b) |" in line
     oof = json.loads((s15.job_dir(env) / "structure_oof.json").read_text(encoding="utf-8"))
     assert {r["month"] for r in oof} == set(range(1, 10)) and all(r["variant"] == "noretest" for r in oof)
+
+
+# --- the review fixes (owner 2026-12-05, Q-dryrun15 (15)) ----------------------------------------------------------
+
+def _rows_bank(env):
+    make_build(env, extra_days=())
+    inp = im.open_inputs(env.paths.data_dir, env.settings, KEY, LKEY)
+    rows = st.load_rows(inp, im.STEP15_MONTHS)
+    dt = dtm.load(inp, im.STEP15_MONTHS, env.features)
+    return rows, dt, dtm.Bank(dt, MS), st.snapshot_rows(rows, dt)
+
+
+def test_each_row_gets_p_trend_from_the_right_day_type_model(env, monkeypatch):
+    rows, dt, bank, snap = _rows_bank(env)
+    seen: dict[int, set] = {}
+
+    def fake_predict(months, snap_rows):
+        for m in set(dt.month[dt.row_sess[snap_rows]].tolist()):
+            seen.setdefault(m, set()).add(frozenset(months))
+        return np.full(len(snap_rows), 0.5)
+
+    monkeypatch.setattr(bank, "predict", fake_predict)
+    st.p_trend_for(rows, snap, bank, (1, 3, 4), 2, np.isin(rows.month, [1, 2, 3, 4]))      # cf2
+    assert seen == {1: {frozenset({3, 4})}, 3: {frozenset({1, 4})}, 4: {frozenset({1, 3})},
+                    2: {frozenset({1, 3, 4})}}
+    seen.clear()
+    st.p_trend_for(rows, snap, bank, (1, 2, 3, 4, 5, 6), 7, np.isin(rows.month, [2, 6, 7]))   # x7
+    assert seen == {2: {frozenset({1, 3, 4})}, 6: {frozenset({1, 2, 3, 4, 5})}, 7: {frozenset(range(1, 7))}}
+
+
+def test_a_fit_does_not_depend_on_the_other_months_loaded(env):
+    rows, dt, bank, snap = _rows_bank(env)
+    a = st.run_fit(rows, snap, bank, "x5", "full", env.settings, 2, env.paths.data_dir / "fa", "dg", KEY, LKEY,
+                   log=lambda *_: None)
+    late = np.where(rows.month >= 7, 1.0, np.nan).astype(np.float32)        # a column only months 7-9 carry
+    cats = {**rows.cat_vals, "cat_col": rows.cat_vals["cat_col"].copy()}
+    cats["cat_col"][rows.month == 8] = "aaa"                                # a category only month 8 has, sorted first
+    other = copy.copy(rows)
+    other.X, other.num_names, other.cat_vals = np.column_stack([rows.X, late]), rows.num_names + ["late"], cats
+    b = st.run_fit(other, snap, bank, "x5", "full", env.settings, 2, env.paths.data_dir / "fb", "dg", KEY, LKEY,
+                   log=lambda *_: None)
+    assert "late" not in b["names"] and b["cat_maps"] == a["cat_maps"] == {"cat_col": ["a", "b"]}
+    assert b["pred"] == a["pred"]
+    m7 = other.month == 7    # a value the fit never saw is null, the same in every later use of the saved map
+    assert np.isnan(st.matrix(other, ["cat_col"], {"cat_col": ["b"]}, m7 & (other.cat_vals["cat_col"] == "a"))).all()
+
+
+def test_the_flip_pass_rule_on_hand_built_cases():
+    n_days, per = 30, 10
+    y = np.tile(np.array([1, 0] * (per // 2), float), n_days)
+    retest = np.tile(np.array([True] * (per // 2) + [False] * (per // 2)), n_days)
+    rows = SimpleNamespace(y=y, retest=retest, group=np.arange(len(y)).astype(str),
+                           session_pos=np.repeat(np.arange(n_days), per))
+    rows.weights = lambda m: st.Rows.weights(rows, m)
+    allm = np.ones(len(y), bool)
+    good = np.where(y == 1, 0.9, 0.1)
+    rule = np.full(len(y), 0.5)
+    assert ft.evaluate(rows, good, rule, allm, 200)["passed"]                  # better everywhere: pass
+    same = ft.evaluate(rows, rule.copy(), rule, allm, 200)
+    assert not same["passed"] and same["diff"] == 0                            # no better: fail
+    mixed = np.where(retest, np.where(y == 1, 0.99, 0.01), np.where(y == 1, 0.3, 0.7))
+    r = ft.evaluate(rows, mixed, rule, allm, 200)
+    assert r["diff"] < 0 and r["after_flip"]["model"] > r["after_flip"]["rule"] and not r["passed"]   # worse after
+
+
+def test_the_job_redoes_every_chunk_after_a_change_and_stops_cleanly(env, log, clock, monkeypatch):
+    from datetime import timedelta
+
+    from nqbot.jobs.runner import run_job
+
+    make_build(env)
+
+    def run():
+        return run_job(s15.LowerJob(), env.settings, env.paths, until=clock.now() + timedelta(hours=5), log=log,
+                       now=clock.now, sleep=clock.sleep)
+
+    s15.lower_plan(env, ["dt", "fit:x5"], KEY, LKEY)
+    r = run()
+    assert (r.status, r.done, r.total) == ("complete", 2, 2)
+    j = json.loads((s15.fits_dir(env) / "x5_full.json").read_text(encoding="utf-8"))
+    s15.lower_plan(env, ["dt", "fit:x5"], KEY, LKEY)          # the same plan again: nothing to redo
+    assert run().ran == []
+    monkeypatch.setattr(st, "MODEL_VERSION", 99)              # a model change: new digest, new chunk ids
+    with pytest.raises(s15.Step15Refused, match="re-plan"):
+        s15.load_plan(env)
+    plan = s15.lower_plan(env, ["dt", "fit:x5"], KEY, LKEY)
+    r = run()
+    assert r.status == "complete" and len(r.ran) == 2
+    j2 = json.loads((s15.fits_dir(env) / "x5_full.json").read_text(encoding="utf-8"))
+    assert j2["digest"] == plan["digest"] != j["digest"]       # refitted, not reused
+    s15.lower_plan(env, ["flip"], KEY, LKEY)                   # the flip test before its fits: a clean failure
+    assert run().status == "failures"
+    # a stop between grid steps: the chunk is not done and runs again
+    s15.lower_plan(env, ["fit:cf1"], KEY, LKEY)
+    job = s15.LowerJob()
+    ctx = SimpleNamespace(settings=env.settings, paths=env.paths, log=log, max_workers=2,
+                          should_stop=lambda: "stop requested (nqbot stop)")
+    from nqbot.jobs.runner import StopChunk
+
+    with pytest.raises(StopChunk) as e:
+        job.run_chunk(job.chunks(ctx)[0], ctx)
+    assert e.value.status is None and not (s15.fits_dir(env) / "cf1_full.json").exists()
+
+
+def test_the_loader_refuses_a_tuning_build_or_a_plan_without_ttl(env):
+    root = make_build(env, months=(1,), extra_days=())
+    plan = json.loads((root / "build_plan.json").read_text(encoding="utf-8"))
+    atomic_write_json(root / "build_plan.json", {**plan, "overrides": {"zone_proximity": 8}})
+    with pytest.raises(im.InputRefused, match="run-time overrides"):
+        im.open_inputs(env.paths.data_dir, env.settings, KEY, LKEY, months=(1,))
+    atomic_write_json(root / "build_plan.json", plan)
+    lpath = root / "labels" / LKEY / "label_plan.json"
+    lp = json.loads(lpath.read_text(encoding="utf-8"))
+    atomic_write_json(lpath, {**lp, "params": {**lp["params"], "entry_ttl_sec": {}}})
+    with pytest.raises(im.InputRefused, match="entry_ttl_sec None"):
+        im.open_inputs(env.paths.data_dir, env.settings, KEY, LKEY, months=(1,))
+
+
+def test_day_type_refusals_are_clean(env):
+    rows, dt, bank, snap = _rows_bank(env)
+    one = copy.deepcopy(dt)
+    one.y[:] = 0.0
+    with pytest.raises(dtm.DayTypeRefused, match="one class"):
+        dtm.Bank(one, MS).model(frozenset({1, 2}))
+    too_many = {**env.features, "daytype_max_features": 3}
+    inp = im.open_inputs(env.paths.data_dir, env.settings, KEY, LKEY)
+    with pytest.raises(dtm.DayTypeRefused, match="daytype_max_features"):
+        dtm.load(inp, (1,), too_many)
+
+
+def test_a_stop_between_grid_steps_interrupts_the_search():
+    rng = np.random.default_rng(1)
+    X = rng.normal(size=(200, 2)).astype(np.float32)
+    y = (X[:, 0] > 0).astype(float)
+    s = {"lgbm_grid": {"cv_folds": 3, "search": {"num_leaves": [3], "min_data_in_leaf": [5]},
+                       "fixed": {"learning_rate": 0.1, "num_boost_round_max": 5, "early_stopping_rounds": 2,
+                                 "feature_fraction": 1.0, "bagging_fraction": 1.0, "bagging_freq": 0,
+                                 "lambda_l2": 0.0, "max_bin": 15, "deterministic": True, "seed": 1}}}
+    with pytest.raises(lgbm.Interrupted, match="until"):
+        lgbm.search_and_fit(X, y, np.ones(200), np.repeat(np.arange(20), 10), np.ones(200, bool), s, 1, ["a", "b"],
+                            [], stop=lambda: "until reached")

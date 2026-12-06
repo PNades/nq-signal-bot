@@ -1930,6 +1930,32 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
       move), net RR and entry style; no stop / target type, confluence or obstacles. **Its stop and target distances
       still carry level information through the zones** (stops sit beyond the zone, targets at the next zones), so the
       structure-model arm is the cleaner comparison.
+  - (15) **Independent review of 7156ae9 (owner 2026-12-05):** a fresh agent checked part 1 read-only against
+    CLAUDE.md, §7, §11, §12 step 15 and Q-dryrun15 / Q-flipretest (targeted tests only, no data from 2026-04-01 on,
+    the build worktree untouched while the x7 timing run went). Found fine: no sealed-month or non-frozen order-type
+    path into a fit or report, the fold schedule, purge and day-type nesting as §7 rule 2, the snapshot lookup, the
+    keep / drop rule, the C search, the rule-2b hiding of months 7-9, the flip-test population (8,683 retests and 8,633
+    after-flip events of 20,654 model events on months 1-6). **Fixed (owner OK 2026-12-05):** (1) a re-plan reran
+    nothing (the runner keeps finished chunk ids): every chunk id now ends in `@<digest>` and the flip-test result
+    carries its digest, read only under the plan's; (2) the fit cache ignored code changes: the digest now covers the
+    model code (`structure.CODE_FILES`); (3) category codes and the input columns came from all loaded months and
+    weren't saved: each fit now takes both from its own training rows, saves them and reuses them wherever it
+    predicts (unseen category = null; `MODEL_VERSION` 2); (4) feature_spec F16.7's "no grid" for the day-type model
+    corrected; (5) tests added: the P(trend) source of each row, a fit unchanged by other months' data, hand-built
+    flip pass / fail cases, the job through the runner (re-plan, a refused chunk, a stop between grid steps); (6) the
+    LightGBM threads follow `max_workers` (all cores but 2 by default), the importance table's size is
+    `config/models.yaml` `structure_report.top_features`, 09:30 is a named constant, one embargo constant, the
+    `daytype_max_features` check, a one-class day-type set or a tuning build / a labels plan without its ttl is a
+    clean refusal, and a fit or the flip test stops between grid steps on `nqbot stop` / `--until` (not saved, runs
+    again). The x7 timing fit is not reused (new digest); the full run refits it.
+    **Notes, no change (owner 2026-12-05):** early stopping and the grid choice use the same CV block (as F16.7
+    specifies); inside the grid's inner CV the fitting rows' P(trend) comes from day-type models that saw the inner
+    validation sessions' day types (it can sway only the grid choice, never an outer fold); in the cross-fit fits
+    cf1-cf4 only, training rows after the held-out month can carry "so far" outcome-history inputs built from it
+    (the one-session embargo is what §7 rule 2 specifies; these predictions only train the pair scorer); the pair
+    readers return the frozen order types' out-of-window / blackout pairs with `tradeable` false, so the pair scorer
+    (part 2) filters on `tradeable`; the structure calibration table and the win rates by regime / day type /
+    confluence (§7.1 Checking what it learned) come with the later reports of step 15.
 - **Q-struct-report (owner 2026-11-17; report only, docs only, built at step 15; §7.1 Checking what it learned):** the
   owner asked for three additions to the step-15 training report, with no change to the model, its features or its
   training: (1) per level type and per two-type pair: touches, mean out-of-fold P(held), actual hold rate, mean net R,

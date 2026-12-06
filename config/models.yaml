@@ -8,3 +8,6 @@ daytype_model:                 # §7.1 day-type row: a regularised (L2) logistic
                                     # cross-validated log loss, each session counted once (as the structure model's grid)
   l2_c_fallback: 1.0           # owner 2026-12-05: used only when the search can't run (too few sessions, one class)
   cv_folds: 3                  # day-blocked folds of the search (as lgbm_grid.cv_folds)
+
+structure_report:              # report display only (never changes a fit)
+  top_features: 40             # rows of the structure report's importance table (owner 2026-12-05, review finding 6)

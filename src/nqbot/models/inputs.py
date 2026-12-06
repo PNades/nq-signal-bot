@@ -12,8 +12,9 @@
   `day_type`), so the guard is the only thing between them and step 15.
 - **Frozen order types only:** the pair, fill and path readers return only the frozen order type of each enabled
   entry style (`settings.yaml` `entry_order_type`: (c) `stop_limit`, (d) `marketable_limit`), and the labels plans must
-  have been made with the frozen `entry_ttl_sec` ((c) 120, (d) 60). The other order types (and on months 7-9 the
-  out-of-window / blackout pairs) exist under this labels key but are never read (§6.6).
+  have been made with the frozen `entry_ttl_sec` ((c) 120, (d) 60). The other order types exist under this labels key
+  but are never read (§6.6). The out-of-window / blackout pairs (months 7-9) are rows of the frozen order types with
+  `tradeable` false: the pair readers return them, and the pair scorer filters on `tradeable` (review 2026-12-05).
 """
 
 from __future__ import annotations
@@ -178,6 +179,9 @@ def open_inputs(data_dir: Path, settings: dict[str, Any], key: str = INPUT_BUILD
     plan = _read_json(folder / "build_plan.json")
     if plan.get("key") != key:
         raise InputRefused(f"{folder / 'build_plan.json'} names build {plan.get('key')}, not {key}")
+    if plan.get("overrides"):
+        raise InputRefused(f"build {key} was planned with run-time overrides ({plan['overrides']}): a tuning build, "
+                           "not the committed settings")
     missing_m = set(months) - set(plan.get("months") or [])
     if missing_m:
         raise InputRefused(f"build {key} covers ledger months {plan.get('months')}, not {sorted(missing_m)}")
@@ -201,7 +205,7 @@ def open_inputs(data_dir: Path, settings: dict[str, Any], key: str = INPUT_BUILD
             if ot not in (params.get("entry_order_types") or {}).get(style, []):
                 raise InputRefused(f"{p}: style ({style}) was labelled without its frozen order type {ot}")
             ttl_plan = (params.get("entry_ttl_sec") or {}).get(style)
-            if float(ttl_plan) != float(settings["entry_ttl_sec"][style]):
+            if ttl_plan is None or float(ttl_plan) != float(settings["entry_ttl_sec"][style]):
                 raise InputRefused(f"{p}: style ({style}) labelled with entry_ttl_sec {ttl_plan}, the frozen value is "
                                    f"{settings['entry_ttl_sec'][style]}")
         for iso in lp.get("sessions") or []:

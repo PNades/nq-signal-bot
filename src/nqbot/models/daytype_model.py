@@ -28,11 +28,18 @@ from typing import Any
 
 import numpy as np
 
+from nqbot.models.lgbm import EMBARGO_SESSIONS   # §7 rule 2: the same one-session gap as the structure model
+
+RTH_OPEN_MIN = 9 * 60 + 30   # §1.2: the 09:30 ET open, minutes after midnight (snapshot times are minutes after it)
 SNAPSHOT_START_MIN = 30   # §7.1: snapshots from 10:00, 30 minutes after the 09:30 open
 RELIABILITY_BINS = 5      # equal-count bins per snapshot time (as gate 16's calibration bins, §12 step 16)
 CROSS_FIT_MONTHS = frozenset({1, 2, 3, 4})   # §7 rule 2: months 1-4 cross-fitted
 EPS = 1e-15
 TREND = "trend"
+
+
+class DayTypeRefused(Exception):
+    """The day-type model can't be fitted as specified (too many inputs, a one-class training set)."""
 
 
 @dataclass
@@ -57,6 +64,9 @@ class DayTypeData:
 
 def load(inp, months, features: dict[str, Any]) -> DayTypeData:
     names = list(features["daytype_inputs"])
+    if len(names) > int(features["daytype_max_features"]):
+        raise DayTypeRefused(f"daytype_inputs has {len(names)} inputs, more than daytype_max_features "
+                             f"{features['daytype_max_features']} (§7.1)")
     step = int(features["daytype_snapshot_min"])
     sessions, mon, ys, xs, rs, ts, mins = [], [], [], [], [], [], []
     for d in inp.days(months):
@@ -115,9 +125,6 @@ def train_set_for(month: int, train_months) -> frozenset:
     return frozenset(range(1, month))
 
 
-EMBARGO_SESSIONS = 1   # §7 rule 2: one session's gap around each cross-validation block (as the structure model)
-
-
 def search_c(data: DayTypeData, rows: np.ndarray, grid, fallback: float, k: int) -> dict[str, Any]:
     """{'c': the chosen C, 'cv': [log loss per grid value] or None, 'fallback': bool} for the training rows `rows`."""
     sess = np.unique(data.row_sess[rows])
@@ -165,7 +172,8 @@ class Bank:
             r = self._rows(months)
             y = self.data.y[self.data.row_sess[r]]
             if not r.any() or len(set(y.tolist())) < 2:
-                raise ValueError(f"day-type model: months {sorted(months)} have {int(r.sum())} rows and one class")
+                raise DayTypeRefused(f"day-type model: months {sorted(months)} have {int(r.sum())} rows and one "
+                                     "class")
             self.search[months] = search_c(self.data, r, self.grid, self.fallback, self.k)
             self._fits[months] = fit_logit(self.data.X[r], y, self.data.w[r], self.search[months]["c"])
         return self._fits[months]

@@ -1410,9 +1410,9 @@ def _run_step15(args: argparse.Namespace, settings, paths, log) -> int:
             print(f"{s15.JOB}: build {plan['build_key']}, labels {plan['labels_key']}, chunks {plan['chunks']}; "
                   f"{done}/{total} done; run: uv run nqbot run {s15.JOB} --until HH:MM")
         elif args.check == "lower-report":
-            print(s15.chunk_report(s15.Data(env, s15.load_plan(env))))
+            print(s15.chunk_report(s15.Data(env, s15.load_plan(env), s15.threads(settings))))
         return 0
-    except (s15.Step15Refused, inp_mod.InputRefused) as e:
+    except (s15.Step15Refused, inp_mod.InputRefused, s15.dtm.DayTypeRefused) as e:
         print(f"refused: {e}")
         return 2
 

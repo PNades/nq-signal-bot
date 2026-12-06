@@ -12,6 +12,12 @@
   the day-type model doesn't beat the base rate on its training months (`daytype_model.Bank.keep`).
 - **Variants:** `full`, or `noretest` after a failed flip test (Q-dryrun15 (8)): the post-cross retest events and the
   F2.6b cross features removed, nothing else changed.
+- **Each fit's own encoding (owner 2026-12-05, review finding 3):** its input columns are those with a value in its
+  training rows, and each categorical column's codes are its training rows' sorted values (a value unseen there is
+  null); both are saved with the fit and reused wherever it predicts, so a fit never depends on the other months
+  loaded beside it.
+- **Cache (review findings 1, 2):** a fit is reused only under the same settings digest, which covers the model
+  settings and the source of the model code (`CODE_FILES`), so any change refits.
 """
 
 from __future__ import annotations
@@ -29,7 +35,10 @@ from nqbot.models import daytype_model as dtm
 from nqbot.models import lgbm
 from nqbot.tuning import structure_inputs as si
 
-MODEL_VERSION = 1   # bump when the structure model's inputs or procedure change (a new fit cache)
+MODEL_VERSION = 2   # 2: each fit's own columns and category codes (review finding 3); the code digest refits anyway
+# the source the fits depend on (review finding 2): any change gives a new digest, so cached fits and chunks are redone
+CODE_FILES = ("models/daytype_model.py", "models/fliptest.py", "models/inputs.py", "models/lgbm.py",
+              "models/model_settings.py", "models/structure.py", "tuning/structure_inputs.py", "tuning/stats.py")
 FITS: dict[str, tuple[tuple[int, ...], int]] = {
     "cf1": ((2, 3, 4), 1), "cf2": ((1, 3, 4), 2), "cf3": ((1, 2, 4), 3), "cf4": ((1, 2, 3), 4),
     "x5": ((1, 2, 3, 4), 5), "x6": ((1, 2, 3, 4, 5), 6), "x7": ((1, 2, 3, 4, 5, 6), 7),
@@ -61,10 +70,17 @@ class Rows:
     y: np.ndarray
     ok: np.ndarray               # model events: tradeable, undamaged, labelled
     retest: np.ndarray           # post-cross retest events (F2.6 step 5)
-    X: np.ndarray                # float32, inputs without p_trend
-    names: list[str]
-    cat_idx: list[int]
+    X: np.ndarray                # float32, the numeric inputs (`num_names`)
+    num_names: list[str]
+    cat_vals: dict[str, np.ndarray]   # the categorical inputs' raw values (None = null), encoded per fit
     days: list[date] = field(default_factory=list)
+
+    @property
+    def names(self) -> list[str]:
+        return list(self.num_names) + list(self.cat_vals)
+
+    def num(self, name: str) -> np.ndarray:
+        return self.X[:, self.num_names.index(name)]
 
     def weights(self, mask: np.ndarray) -> np.ndarray:
         """1 / the touch group's events in `mask` (§5.4), 0 outside it."""
@@ -103,24 +119,51 @@ def load_rows(inp, months, log=None) -> Rows:
     num, cat = si.input_columns([(c, _kind(tch.schema[c])) for c in tch.columns])
     num = [c for c in num if tch[c].null_count() < tch.height]
     cat = [c for c in cat if tch[c].null_count() < tch.height]
-    cols = [tch[c].cast(pl.Float64).to_numpy() for c in num]
-    for c in cat:   # codes over the loaded rows' sorted values (feature values only, never labels)
-        vals = sorted(v for v in tch[c].unique().to_list() if v is not None)
-        code = {v: float(i) for i, v in enumerate(vals)}
-        cols.append(np.array([code.get(v, np.nan) if v is not None else np.nan for v in tch[c].to_list()]))
-    X = np.column_stack(cols).astype(np.float32)
+    X = np.column_stack([tch[c].cast(pl.Float64).to_numpy() for c in num]).astype(np.float32)
+    cat_vals = {c: np.array(tch[c].to_list(), dtype=object) for c in cat}   # encoded per fit (finding 3)
     day = np.array([date.fromisoformat(x) for x in tch["day"].to_list()])
     pos = {d: i for i, d in enumerate(days)}
     label = evs["label"].to_list()
     ok = (evs["tradeable"].fill_null(False).to_numpy() & ~evs["damage_drop"].fill_null(False).to_numpy()
           & np.array([x is not None for x in label]))
     if log:
-        log(f"structure rows: {tch.height} events over {len(days)} sessions, {X.shape[1]} inputs")
+        log(f"structure rows: {tch.height} events over {len(days)} sessions, {len(num) + len(cat)} inputs")
     return Rows(evs["event_id"].to_numpy(), evs["touch_group_id"].to_numpy(), day,
                 np.array([inp.month(d) for d in day]), np.array([pos[d] for d in day]),
                 tch["ts"].to_numpy().astype(np.int64), np.array([1.0 if x == "held" else 0.0 for x in label]),
-                ok, evs["post_cross_retest"].fill_null(False).to_numpy(), X, num + cat,
-                list(range(len(num), len(num) + len(cat))), days)
+                ok, evs["post_cross_retest"].fill_null(False).to_numpy(), X, num, cat_vals, days)
+
+
+def fit_columns(rows: Rows, train: np.ndarray, variant: str) -> tuple[list[str], dict[str, list]]:
+    """(the fit's input columns, {categorical column: its codes' values}) from its training rows only."""
+    cols, maps = [], {}
+    for j, c in enumerate(rows.num_names):
+        if (variant == "full" or not is_cross_feature(c)) and not np.isnan(rows.X[train, j]).all():
+            cols.append(c)
+    for c, v in rows.cat_vals.items():
+        if variant != "full" and is_cross_feature(c):
+            continue
+        vals = sorted({x for x in v[train].tolist() if x is not None})
+        if vals:
+            cols.append(c)
+            maps[c] = vals
+    return cols, maps
+
+
+def matrix(rows: Rows, cols: list[str], cat_maps: dict[str, list], mask: np.ndarray) -> np.ndarray:
+    """Rows `mask` over `cols` (float32): numeric values as stored, categorical by the fit's codes (unseen = null); a
+    column the rows lack is null."""
+    idx = {c: j for j, c in enumerate(rows.num_names)}
+    n = int(mask.sum())
+    out = np.full((n, len(cols)), np.nan, dtype=np.float32)
+    for k, c in enumerate(cols):
+        if c in cat_maps:
+            if c in rows.cat_vals:
+                code = {v: float(i) for i, v in enumerate(cat_maps[c])}
+                out[:, k] = [code.get(x, np.nan) for x in rows.cat_vals[c][mask].tolist()]
+        elif c in idx:
+            out[:, k] = rows.X[mask, idx[c]]
+    return out
 
 
 def snapshot_rows(rows: Rows, dt: dtm.DayTypeData) -> np.ndarray:
@@ -142,10 +185,21 @@ def p_trend_for(rows: Rows, snap: np.ndarray, bank: dtm.Bank, train_months, test
     return out
 
 
+def code_digest() -> str:
+    """sha256 of `CODE_FILES` (line endings normalised, so both machines agree)."""
+    root = Path(__file__).resolve().parent.parent
+    h = hashlib.sha256()
+    for f in CODE_FILES:
+        h.update(f.encode())
+        h.update((root / f).read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
 def settings_digest(settings: dict[str, Any], features: dict[str, Any], models: dict[str, Any]) -> str:
     blob = json.dumps({"lgbm": settings["lgbm_grid"], "daytype": models["daytype_model"],
                        "dt_inputs": features["daytype_inputs"], "dt_step": features["daytype_snapshot_min"],
-                       "embargo": lgbm.EMBARGO_SESSIONS, "v": MODEL_VERSION}, sort_keys=True, default=str)
+                       "dt_max": features["daytype_max_features"], "embargo": lgbm.EMBARGO_SESSIONS,
+                       "v": MODEL_VERSION, "code": code_digest()}, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()[:10]
 
 
@@ -164,7 +218,7 @@ def cached(fits_dir: Path, name: str, variant: str, digest: str, key: str, lkey:
 
 
 def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: str, settings: dict[str, Any],
-            threads: int, fits_dir: Path, digest: str, key: str, lkey: str, log=print) -> dict[str, Any]:
+            threads: int, fits_dir: Path, digest: str, key: str, lkey: str, log=print, stop=None) -> dict[str, Any]:
     """Fit one structure model and write its predictions for every event of its test month."""
     import time
 
@@ -175,14 +229,13 @@ def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: st
     t0 = time.monotonic()
     train_months, test_month = FITS[name]
     keep_rows = np.ones(len(rows.y), bool) if variant == "full" else ~rows.retest
-    cols = [i for i, c in enumerate(rows.names) if variant == "full" or not is_cross_feature(c)]
     test = keep_rows & (rows.month == test_month)
     lo, hi = int(rows.session_pos[rows.month == test_month].min()), int(rows.session_pos[rows.month == test_month].max())
     train = keep_rows & rows.ok & np.isin(rows.month, train_months) & lgbm.purge_mask(rows.session_pos, lo, hi)
     dt_keep = bank.keep(train_months)
-    names = [rows.names[i] for i in cols]
-    X = rows.X[:, cols]
-    cat_idx = [cols.index(i) for i in rows.cat_idx if i in cols]
+    names, cat_maps = fit_columns(rows, train, variant)
+    X = matrix(rows, names, cat_maps, np.ones(len(rows.y), bool))
+    cat_idx = [i for i, c in enumerate(names) if c in cat_maps]
     if dt_keep["keep"]:
         p = p_trend_for(rows, snap, bank, train_months, test_month, train | test)
         X = np.column_stack([X, p.astype(np.float32)])
@@ -191,7 +244,7 @@ def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: st
     log(f"{name} ({variant}): train months {list(train_months)} ({int(train.sum())} events), test month {test_month} "
         f"({int(test.sum())} events), p_trend {'kept' if dt_keep['keep'] else 'dropped'}")
     booster, info = lgbm.search_and_fit(X, rows.y, w, rows.session_pos, train, settings, threads, names, cat_idx,
-                                        log=log)
+                                        log=log, stop=stop)
     p = booster.predict(X[test])
     gain = booster.feature_importance("gain")
     split = booster.feature_importance("split")
@@ -202,7 +255,7 @@ def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: st
     atomic_write_text(m, booster.model_to_string())
     doc = {"name": name, "variant": variant, "build_key": key, "labels_key": lkey, "digest": digest,
            "train_months": list(train_months), "test_month": test_month, "daytype": dt_keep, "names": names,
-           "cat_names": [names[i] for i in cat_idx], **info, "importance": imp,
+           "cat_maps": cat_maps, **info, "importance": imp,
            "pred": {str(e): float(x) for e, x in zip(rows.event_ids[test], p)}, "sec": round(time.monotonic() - t0, 1)}
     atomic_write_json(j, doc)
     log(f"{name} ({variant}): done in {doc['sec']} s, point {info['point']}, {info['rounds']} rounds")
@@ -211,8 +264,7 @@ def run_fit(rows: Rows, snap: np.ndarray, bank: dtm.Bank, name: str, variant: st
 
 def design(rows: Rows, snap: np.ndarray, bank: dtm.Bank, doc: dict[str, Any], mask: np.ndarray) -> np.ndarray:
     """The fit's input matrix for the rows in `mask` (its own columns, p_trend by its own rule)."""
-    idx = {c: i for i, c in enumerate(rows.names)}
-    X = rows.X[mask][:, [idx[c] for c in doc["names"] if c != P_TREND]]
+    X = matrix(rows, [c for c in doc["names"] if c != P_TREND], doc["cat_maps"], mask)
     if P_TREND in doc["names"]:
         p = p_trend_for(rows, snap, bank, doc["train_months"], doc["test_month"], mask)[mask]
         X = np.column_stack([X, p.astype(np.float32)])
@@ -238,12 +290,13 @@ def day_constant(rows: Rows, mask: np.ndarray) -> list[str]:
     """Inputs whose non-null value is the same all session in every session of `mask` (and not null everywhere):
     the Q-dryrun15 (7) day-constant list (§12 step 15, owner 2026-10-24)."""
     sel = np.flatnonzero(mask)
-    order = sel[np.argsort(rows.session_pos[sel], kind="stable")]
-    sp = rows.session_pos[order]
+    order = np.argsort(rows.session_pos[sel], kind="stable")
+    sp = rows.session_pos[sel][order]
     starts = np.flatnonzero(np.r_[True, sp[1:] != sp[:-1]])
+    maps = {c: sorted({x for x in v[mask].tolist() if x is not None}) for c, v in rows.cat_vals.items()}
     out = []
-    for j, name in enumerate(rows.names):
-        x = rows.X[order, j].astype(np.float64)
+    for name in rows.names:
+        x = matrix(rows, [name], maps, mask)[:, 0].astype(np.float64)[order]
         if np.isnan(x).all():
             continue
         with np.errstate(invalid="ignore"):

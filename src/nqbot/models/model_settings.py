@@ -12,7 +12,7 @@ from typing import Any
 from nqbot.config import CONFIG_DIR, ConfigError, load_yaml
 
 FILE = "models.yaml"
-REQUIRED = {"daytype_model": ("l2_c_grid", "l2_c_fallback", "cv_folds")}
+REQUIRED = {"daytype_model": ("l2_c_grid", "l2_c_fallback", "cv_folds"), "structure_report": ("top_features",)}
 
 
 def load(config_dir: Path | None = None) -> dict[str, Any]:

@@ -21,6 +21,17 @@ EMBARGO_SESSIONS = 1   # §7 rule 2: one session's gap at each train/test bounda
 EPS = 1e-15
 
 
+class Interrupted(Exception):
+    """A stop asked for between grid steps (`nqbot stop`, --until): the fit is not saved and runs again (review
+    finding 6: a fit is one long chunk)."""
+
+
+def check_stop(stop) -> None:
+    reason = stop() if stop is not None else None
+    if reason:
+        raise Interrupted(reason)
+
+
 def grid_points(settings: dict[str, Any]) -> list[dict[str, int]]:
     s = settings["lgbm_grid"]["search"]
     return [{"num_leaves": int(a), "min_data_in_leaf": int(b)}
@@ -61,7 +72,7 @@ def purge_mask(session_pos: np.ndarray, lo: int, hi: int, embargo: int = EMBARGO
 
 def search_and_fit(X: np.ndarray, y: np.ndarray, w: np.ndarray, session_pos: np.ndarray, train: np.ndarray,
                    settings: dict[str, Any], threads: int, names: list[str], cat_idx: list[int],
-                   log=None) -> tuple[Any, dict[str, Any]]:
+                   log=None, stop=None) -> tuple[Any, dict[str, Any]]:
     """(the final booster, info: the grid's CV log losses and rounds, the chosen point and round count)."""
     import lightgbm as lgb
 
@@ -84,6 +95,7 @@ def search_and_fit(X: np.ndarray, y: np.ndarray, w: np.ndarray, session_pos: np.
         num = den = 0.0
         rounds = []
         for fit, val, d_fit, d_val in folds:
+            check_stop(stop)
             m = lgb.train(params(settings, point, threads), d_fit, num_boost_round=rounds_max, valid_sets=[d_val],
                           callbacks=[lgb.early_stopping(early, verbose=False)])
             best = max(1, int(m.best_iteration or rounds_max))
@@ -94,6 +106,7 @@ def search_and_fit(X: np.ndarray, y: np.ndarray, w: np.ndarray, session_pos: np.
         grid.append({**point, "cv_logloss": num / den if den else math.inf, "rounds": rounds})
         if log is not None:
             log(f"  grid {point}: cv log loss {grid[-1]['cv_logloss']:.5f}, rounds {rounds}")
+    check_stop(stop)
     best_i = min(range(len(grid)), key=lambda i: (grid[i]["cv_logloss"], i))
     chosen = grid[best_i]
     n_rounds = max(1, int(round(float(np.mean(chosen["rounds"])))))

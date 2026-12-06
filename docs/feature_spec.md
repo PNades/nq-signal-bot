@@ -1564,7 +1564,7 @@ Both passes start from the same start-value rebuild (every detector is computed 
 | fixed | `learning_rate` 0.03 with early stopping (≤ 2,000 rounds; stops after 50 without improvement on the held-out day-block fold of the 3-fold CV; the final fit uses the mean best round count of the 3 folds); `feature_fraction` 0.7; `bagging_fraction` 0.8 with `bagging_freq` 1; `lambda_l2` 10; `max_bin` 63; `deterministic: true`; fixed seed |
 
 - **Size:** 3 × 2 = 6 points, chosen by 3-fold day-blocked cross-validated log-loss inside the scorer's own training months (§7 rule 2).
-- **Other models:** the structure and trigger models use the same grid, searched once per training set. The day-type model is a regularised logistic regression with no grid (§7.1).
+- **Other models:** the structure and trigger models use the same grid, searched once per training set. The day-type model is a regularised (L2) logistic regression whose strength C is searched the same way, inside each training set: `config/models.yaml` `daytype_model.l2_c_grid` {0.1, 0.3, 1, 3, 10} by 3-fold day-blocked cross-validated log loss, each session counted once; `l2_c_fallback` 1.0 only when the search can't run (owner 2026-12-05, SPEC §13 Q-dryrun15 (14) (b)).
 - **Cost:**
   - Pair scorer: 6 points × 3 folds × 5 scorers = 90 fits ≈ **3 nights**. Lower models (fewer rows): ≈ 0.5 night.
   - Everything is cached and reused by later folds and ablation arms, and searched again only when features change.
