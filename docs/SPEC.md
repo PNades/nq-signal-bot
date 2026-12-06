@@ -2003,6 +2003,18 @@ qbuild`; 30877cd after it adds only docs and the shared-event matcher, which th
     day-type input candidate), developing-POC migration since the open, the overnight range vs ATR, and the opening
     gap vs the previous close and vs the previous range. CVD-vs-price agreement goes with step 17's order-flow
     features.
+  - (19) **The rerun with (16)-(18) (owner 2026-12-06; read-only, months 1-6):** (1) **Day-identifier check
+    (`dayid.md`):** pooled out-of-fold log loss 0.4185 now; without the 81 day-constant inputs 0.4191 (+0.0006, 95%
+    day-block interval [−0.0015, +0.0028]); without the 59 Tempest vol fields 0.4206 (+0.0021, [−0.0002, +0.0043]).
+    Removing them doesn't lower the held-out log loss, so **neither group is a day identifier: all inputs stay**;
+    step 19's ablation groups 14 and 15 settle them on R. (2) **Morning inputs rejected:** the 12-input day-type model
+    added no open time before noon in any fit (the only pre-noon ones, cf2's 11:00-11:45, are the 8-input model's
+    too; cf4 lost its 10:45-12:45 openings) and weakened the afternoon (out of fold 0.6004 against 0.5983 with 8);
+    the day-type model keeps its 8 inputs and `daytype_max_features` stays 8. The step-19 snapshot-row proposals of
+    (18) (2) are unaffected. (3) **C grid back to {0.1, 0.3, 1, 3, 10}:** the extension to {0.01 … 10} made the
+    day-type model's held-out log loss worse (months 1-6 out of fold 0.5983 against 0.5840 in the first run; 0.01
+    was chosen in 5 of 13 small training sets and the 10:00 snapshot fell to the base rate). The per-time gating
+    and the `es_member_types` "other" rule stay.
 - **Q-struct-report (owner 2026-11-17; report only, docs only, built at step 15; §7.1 Checking what it learned):** the
   owner asked for three additions to the step-15 training report, with no change to the model, its features or its
   training: (1) per level type and per two-type pair: touches, mean out-of-fold P(held), actual hold rate, mean net R,

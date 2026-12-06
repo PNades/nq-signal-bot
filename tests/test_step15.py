@@ -575,7 +575,7 @@ def test_no_open_time_drops_p_trend():
     noise = dtm.Bank(_dt_data(False), MS)
     k = noise.keep((1, 2, 3, 4, 5))
     assert k["keep"] == bool(k["open_times"])
-    assert MS["daytype_model"]["l2_c_grid"][0] == 0.01      # the grid extended below 0.1 (Q-dryrun15 (16))
+    assert MS["daytype_model"]["l2_c_grid"] == [0.1, 0.3, 1, 3, 10]   # reverted (owner 2026-12-06, Q-dryrun15 (19))
 
 
 def test_the_tempest_vol_group_pattern():
